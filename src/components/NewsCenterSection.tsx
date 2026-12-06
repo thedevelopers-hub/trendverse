@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, RefreshCw, ShieldCheck } from 'lucide-react';
 import { LiveNewsResponse, NewsCategory } from '../../server/types';
+import { pickLang, useI18n } from '../i18n/index';
+import { LanguageCode } from '../i18n/types';
 import { syncLiveNewsSchema } from '../utils/seo';
 import { formatPublicationTimestamp, formatRelativeTime } from '../utils/timeFormat';
 
@@ -30,6 +32,37 @@ const NEWS_CATEGORIES: Array<'All' | NewsCategory> = [
   'Climate',
 ];
 
+function getNewsCategoryLabel(cat: 'All' | NewsCategory, lang: LanguageCode): string {
+  if (lang === 'en') return cat;
+  const hiMap: Record<'All' | NewsCategory, string> = {
+    All: 'सभी',
+    'Breaking Developments': 'ताज़ा घटनाक्रम',
+    World: 'विश्व',
+    India: 'भारत',
+    Technology: 'प्रौद्योगिकी',
+    'Artificial Intelligence': 'कृत्रिम बुद्धिमत्ता (AI)',
+    Business: 'व्यापार',
+    Science: 'विज्ञान',
+    Space: 'अंतरिक्ष',
+    Entertainment: 'मनोरंजन',
+    Climate: 'जलवायु',
+  };
+  const mrMap: Record<'All' | NewsCategory, string> = {
+    All: 'सर्व',
+    'Breaking Developments': 'ताज्या घडामोडी',
+    World: 'जग',
+    India: 'भारत',
+    Technology: 'तंत्रज्ञान',
+    'Artificial Intelligence': 'कृत्रिम बुद्धिमत्ता (AI)',
+    Business: 'व्यवसाय',
+    Science: 'विज्ञान',
+    Space: 'अंतराळ',
+    Entertainment: 'मनोरंजन',
+    Climate: 'हवामान',
+  };
+  return lang === 'hi' ? hiMap[cat] : mrMap[cat];
+}
+
 export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
   data,
   loading,
@@ -41,6 +74,7 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
   compactMode = false,
   mode = 'section',
 }) => {
+  const { lang, t } = useI18n();
   const [selectedCat, setSelectedCat] = useState<'All' | NewsCategory>('All');
   const [showSources, setShowSources] = useState(false);
   const [failedThumbIds, setFailedThumbIds] = useState<Record<string, boolean>>({});
@@ -79,22 +113,19 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between border-b border-slate-200 pb-5 mb-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1.5">
-            Live Global News Center
+            {t.newsCenter.kicker}
           </p>
           {mode === 'page' ? (
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-              Verified International Feeds
+              {t.newsCenter.title}
             </h1>
           ) : (
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-              Verified International Feeds
+              {t.newsCenter.title}
             </h2>
           )}
           <p className="mt-1.5 text-sm text-slate-600 max-w-2xl">
-            Reported external dispatches with original publisher attribution and publication
-            timestamps from BBC News, NPR, The Hindu, NASA, Google AI Blog, MIT News AI, and UN
-            News Climate. Headlines link directly to each source publication rather than republishing
-            full third-party articles.
+            {t.newsCenter.subtitle}
           </p>
         </div>
 
@@ -102,10 +133,10 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
           <div className="text-slate-600">
             {data?.lastSuccessfulRefresh ? (
               <span>
-                Last refresh: {formatPublicationTimestamp(data.lastSuccessfulRefresh, useUtc)}
+                {t.newsCenter.lastRefresh}: {formatPublicationTimestamp(data.lastSuccessfulRefresh, useUtc, lang)}
               </span>
             ) : (
-              <span>Not yet refreshed</span>
+              <span>{t.newsCenter.notRefreshed}</span>
             )}
             {data && (
               <>
@@ -117,7 +148,7 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                     {' '}
                     <span aria-hidden="true">·</span>{' '}
                     <span className="tabular-nums">
-                      {data.duplicatesRemoved} duplicates filtered
+                      {data.duplicatesRemoved} {t.newsCenter.duplicatesFiltered}
                     </span>
                   </>
                 )}
@@ -126,17 +157,17 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
           </div>
 
           <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-slate-700">
-            <span>Auto:</span>
+            <span>{t.newsCenter.autoRefreshLabel}:</span>
             <select
-              aria-label="Automatic news refresh interval"
+              aria-label={t.newsCenter.autoRefreshLabel}
               value={autoRefreshMinutes}
               onChange={(e) => onChangeAutoRefresh(Number(e.target.value))}
               className="bg-transparent font-medium text-slate-900 focus:outline-none cursor-pointer"
             >
-              <option value={0}>Off</option>
-              <option value={1}>1 min</option>
-              <option value={5}>5 min</option>
-              <option value={15}>15 min</option>
+              <option value={0}>{t.newsCenter.offOption}</option>
+              <option value={1}>1 {t.newsCenter.everyMinutes}</option>
+              <option value={5}>5 {t.newsCenter.everyMinutes}</option>
+              <option value={15}>15 {t.newsCenter.everyMinutes}</option>
             </select>
           </label>
 
@@ -146,7 +177,9 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-            <span>Sources ({data?.sources.length ?? 0})</span>
+            <span>
+              {t.newsCenter.sourcesBtn} ({data?.sources.length ?? 0})
+            </span>
           </button>
 
           <button
@@ -156,7 +189,7 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 font-semibold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{loading ? 'Refreshing...' : 'Refresh'}</span>
+            <span>{loading ? t.common.refreshing : t.newsCenter.refreshBtn}</span>
           </button>
         </div>
       </div>
@@ -166,14 +199,14 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
         <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-              Upstream Publisher Feed Status
+              {t.newsCenter.verifiedSourcesHeading}
             </h3>
             <button
               type="button"
               onClick={() => setShowSources(false)}
               className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
             >
-              Close
+              {t.common.close}
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -197,7 +230,7 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                   </span>
                 </div>
                 <div className="mt-1 text-slate-600">
-                  {src.category} · {src.itemCount} items
+                  {src.category} · {src.itemCount} {pickLang(lang, 'items', 'लेख', 'बातम्या')}
                 </div>
                 {src.errorMessage && (
                   <div className="mt-1 text-[11px] text-rose-600 truncate">
@@ -207,13 +240,14 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
               </div>
             ))}
           </div>
+          <p className="mt-3 text-[11px] text-slate-500">{t.newsCenter.originalHeadlineNote}</p>
         </div>
       )}
 
       {/* 10 News Categories Filter Bar */}
       <div
         role="tablist"
-        aria-label="Filter live news by category"
+        aria-label={pickLang(lang, 'Filter live news by category', 'श्रेणी के अनुसार लाइव समाचार फ़िल्टर करें', 'श्रेणीनुसार थेट बातम्या गाळा')}
         className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1.5 mb-8"
       >
         {NEWS_CATEGORIES.map((cat) => (
@@ -229,7 +263,7 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            {cat}
+            {getNewsCategoryLabel(cat, lang)}
           </button>
         ))}
       </div>
@@ -251,11 +285,16 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center">
           <p className="text-sm font-medium text-slate-800">
             {selectedCat === 'Breaking Developments'
-              ? 'No verified stories published within the last 6 hours qualify as Breaking Developments.'
-              : `No live headlines currently available under ${selectedCat}.`}
+              ? pickLang(
+                  lang,
+                  'No verified stories published within the last 6 hours qualify as Breaking Developments.',
+                  'पिछले 6 घंटों में प्रकाशित कोई भी सत्यापित समाचार ताज़ा घटनाक्रम श्रेणी में उपलब्ध नहीं है।',
+                  'मागील ६ तासांत प्रसिद्ध झालेली कोणतीही सत्यापित बातमी ताज्या घडामोडी वर्गात उपलब्ध नाही.'
+                )
+              : t.newsCenter.emptyMsg}
           </p>
           <p className="mt-1 text-xs text-slate-600">
-            Switch to All feeds or click Refresh to query upstream RSS publishers again.
+            {t.newsCenter.loadingMsg}
           </p>
         </div>
       ) : (
@@ -292,11 +331,13 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                     <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mb-2">
                       <span className="font-semibold text-blue-600">{item.publisher}</span>
                       <span aria-hidden="true">·</span>
-                      <span>{item.category}</span>
+                      <span>{getNewsCategoryLabel(item.category, lang)}</span>
                       {item.isBreakingEligible && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="font-semibold text-slate-900">Recent (&lt;6h)</span>
+                          <span className="font-semibold text-slate-900">
+                            {pickLang(lang, 'Recent (<6h)', 'ताज़ा (<6घं)', 'ताजी (<6ता)')}
+                          </span>
                         </>
                       )}
                     </div>
@@ -316,20 +357,20 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                 <div className="px-5 pb-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs text-slate-600">
                   <div>
                     <time dateTime={item.publishedAt}>
-                      {formatPublicationTimestamp(item.publishedAt, useUtc)}
+                      {formatPublicationTimestamp(item.publishedAt, useUtc, lang)}
                     </time>
                     <span className="ml-1.5 text-slate-600">
-                      ({formatRelativeTime(item.publishedAt)})
+                      ({formatRelativeTime(item.publishedAt, Date.now(), lang)})
                     </span>
                   </div>
                   <a
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Read full dispatch: ${item.title} (${item.publisher})`}
+                    aria-label={`${t.common.readStory}: ${item.title} (${item.publisher})`}
                     className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700 shrink-0"
                   >
-                    <span>Read</span>
+                    <span>{t.common.readStory}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </div>

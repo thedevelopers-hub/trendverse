@@ -86,6 +86,7 @@ export interface Article {
   imageCaption: string;
   visualMotif: CategoryInfo['visualMotif'];
   sections: ArticleSection[];
+  faqs?: Array<{ question: string; answer: string }>;
   rawHtmlBody?: string;
   sources: ArticleSource[];
   externalUrl?: string;
@@ -149,7 +150,7 @@ export type AppRoute =
 export interface EditorialWorkflowStep {
   stepNumber: string;
   title: string;
-  owner: 'Research & Signals' | 'Editorial Drafting' | 'SEO & Structure' | 'Human Review' | 'Publishing';
+  owner: string;
   description: string;
   guardrail: string;
 }

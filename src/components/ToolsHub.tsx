@@ -3,6 +3,7 @@ import { Check, Copy, RotateCcw } from 'lucide-react';
 import { AppRoute, ToolId } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
 import { AdSlot } from './AdSlot';
+import { pickLang, useI18n } from '../i18n/index';
 
 interface ToolsHubProps {
   activeTool: ToolId;
@@ -10,13 +11,13 @@ interface ToolsHubProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const TOOL_TABS: Array<{ id: ToolId; label: string }> = [
-  { id: 'word-counter', label: 'Word Counter' },
-  { id: 'percentage-calculator', label: 'Percentage Calculator' },
-  { id: 'age-calculator', label: 'Age Calculator' },
-  { id: 'unit-converter', label: 'Unit Converter' },
-  { id: 'text-case-converter', label: 'Text Case Converter' },
-  { id: 'character-counter', label: 'Character Counter' },
+const TOOL_IDS: ToolId[] = [
+  'word-counter',
+  'percentage-calculator',
+  'age-calculator',
+  'unit-converter',
+  'text-case-converter',
+  'character-counter',
 ];
 
 const TOOL_GUIDES: Record<
@@ -124,6 +125,8 @@ const UNIT_FACTORS: Record<
 };
 
 export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, onNavigate }) => {
+  const { lang, t } = useI18n();
+
   // 1. Word Counter State
   const [wordText, setWordText] = useState(
     'TRENDVERSE combines international journalism with fast browser-local utilities. Paste or type any draft here to inspect word counts, sentence structure, and estimated reading duration.'
@@ -160,17 +163,20 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
   const wordStats = useMemo(() => {
     const trimmed = wordText.trim();
     const words = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
-    const sentences = trimmed ? trimmed.split(/[.!?]+/).filter((s) => s.trim().length > 0).length : 0;
+    const sentences = trimmed ? trimmed.split(/[.!?।]+/).filter((s) => s.trim().length > 0).length : 0;
     const paragraphs = trimmed ? trimmed.split(/\n+/).filter((p) => p.trim().length > 0).length : 0;
     const readingSeconds = Math.ceil((words.length / 210) * 60);
     const freq: Record<string, number> = {};
     words.forEach((w) => {
-      const clean = w.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const clean = w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
       if (clean.length > 3) freq[clean] = (freq[clean] || 0) + 1;
     });
     const topWords = Object.entries(freq)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
+
+    const secUnit = pickLang(lang, 'sec', 'सेकंड', 'सेकंद');
+    const minUnit = t.tools.wordCounter.minutesUnit;
 
     return {
       wordCount: words.length,
@@ -180,13 +186,13 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
       paragraphs,
       readingLabel:
         words.length === 0
-          ? '0 sec'
+          ? `0 ${secUnit}`
           : readingSeconds < 60
-          ? `${readingSeconds} sec`
-          : `${Math.floor(readingSeconds / 60)}m ${readingSeconds % 60}s`,
+          ? `${readingSeconds} ${secUnit}`
+          : `${Math.floor(readingSeconds / 60)} ${minUnit} ${readingSeconds % 60} ${secUnit}`,
       topWords,
     };
-  }, [wordText]);
+  }, [wordText, lang, t.tools.wordCounter.minutesUnit]);
 
   // Percentage Calculations
   const pctResults = useMemo(() => {
@@ -203,27 +209,45 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
         Number.isFinite(part) && Number.isFinite(whole) && whole !== 0
           ? `${((part / whole) * 100).toFixed(2)}%`
           : whole === 0
-          ? 'Cannot divide by 0'
+          ? t.tools.percentageCalc.invalidNote
           : '—',
       percentChange:
         Number.isFinite(start) && Number.isFinite(end) && start !== 0
           ? `${(((end - start) / Math.abs(start)) * 100 >= 0 ? '+' : '')}${(((end - start) / Math.abs(start)) * 100).toFixed(2)}%`
           : start === 0
-          ? 'Start value cannot be 0'
+          ? t.tools.percentageCalc.invalidNote
           : '—',
     };
-  }, [pctA, pctB, partVal, wholeVal, fromVal, toVal]);
+  }, [pctA, pctB, partVal, wholeVal, fromVal, toVal, t.tools.percentageCalc.invalidNote]);
 
   // Age Calculation
   const ageResult = useMemo(() => {
-    if (!birthDate || !targetDate) return { error: 'Select both birth date and target date.' };
+    if (!birthDate || !targetDate) {
+      return {
+        error: pickLang(
+          lang,
+          'Select both birth date and target date.',
+          'जन्म तिथि और लक्ष्य तिथि दोनों चुनें।',
+          'जन्मतारीख आणि लक्ष्य तारीख दोन्ही निवडा.'
+        ),
+      };
+    }
     const dob = new Date(`${birthDate}T00:00:00`);
     const ref = new Date(`${targetDate}T00:00:00`);
     if (Number.isNaN(dob.getTime()) || Number.isNaN(ref.getTime())) {
-      return { error: 'Enter valid calendar dates.' };
+      return {
+        error: pickLang(lang, 'Enter valid calendar dates.', 'मान्य कैलेंडर तिथियाँ दर्ज करें।', 'वैध दिनदर्शिका तारखा प्रविष्ट करा.'),
+      };
     }
     if (dob > ref) {
-      return { error: 'Birth date cannot be later than the target date.' };
+      return {
+        error: pickLang(
+          lang,
+          'Birth date cannot be later than the target date.',
+          'जन्म तिथि लक्ष्य तिथि से बाद की नहीं हो सकती।',
+          'जन्मतारीख लक्ष्य तारखेपेक्षा पुढची असू शकत नाही.'
+        ),
+      };
     }
 
     let years = ref.getFullYear() - dob.getFullYear();
@@ -258,22 +282,22 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
       totalWeeks,
       daysUntilNext,
     };
-  }, [birthDate, targetDate]);
+  }, [birthDate, targetDate, lang]);
 
   // Unit Conversion
   const unitOptions = useMemo(() => {
     if (unitCat === 'temperature') {
       return [
-        { key: 'c', label: 'Celsius (°C)' },
-        { key: 'f', label: 'Fahrenheit (°F)' },
-        { key: 'k', label: 'Kelvin (K)' },
+        { key: 'c', label: pickLang(lang, 'Celsius (°C)', 'सेल्सियस (°C)', 'सेल्सिअस (°C)') },
+        { key: 'f', label: pickLang(lang, 'Fahrenheit (°F)', 'फ़ारेनहाइट (°F)', 'फॅरेनहाइट (°F)') },
+        { key: 'k', label: pickLang(lang, 'Kelvin (K)', 'केल्विन (K)', 'केल्विन (K)') },
       ];
     }
     return Object.entries(UNIT_FACTORS[unitCat]).map(([key, info]) => ({
       key,
       label: info.label,
     }));
-  }, [unitCat]);
+  }, [unitCat, lang]);
 
   const handleCategorySwitch = (nextCat: UnitCategory) => {
     setUnitCat(nextCat);
@@ -364,15 +388,20 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
       noSpaces: charText.replace(/\s/g, '').length,
       lines: charText ? charText.split(/\r\n|\r|\n/).length : 0,
       bytes,
-      titleStatus: len <= 60 ? 'Optimal SEO Title (≤ 60 chars)' : 'Exceeds typical 60-char SERP title width',
+      titleStatus:
+        len <= 60
+          ? pickLang(lang, 'Optimal SEO Title (≤ 60 chars)', 'उपयुक्त SEO शीर्षक (≤ 60 वर्ण)', 'योग्य SEO शीर्षक (≤ ६० अक्षरे)')
+          : pickLang(lang, 'Exceeds typical 60-char SERP title width', 'सामान्य 60-वर्ण SERP शीर्षक सीमा से अधिक', 'सामान्य ६०-अक्षरी SERP शीर्षक मर्यादेपेक्षा जास्त'),
       metaStatus:
         len >= 120 && len <= 160
-          ? 'Optimal Meta Description (120–160 chars)'
+          ? pickLang(lang, 'Optimal Meta Description (120–160 chars)', 'उपयुक्त मेटा विवरण (120–160 वर्ण)', 'योग्य मेटा वर्णन (१२०–१६० अक्षरे)')
           : len < 120
-          ? 'Below 120 chars (room for more context)'
-          : 'Exceeds 160 chars (may truncate in SERPs)',
+          ? pickLang(lang, 'Below 120 chars (room for more context)', '120 वर्णों से कम (अधिक विवरण जोड़ सकते हैं)', '१२० अक्षरांपेक्षा कमी (अधिक माहिती जोडू शकता)')
+          : pickLang(lang, 'Exceeds 160 chars (may truncate in SERPs)', '160 वर्णों से अधिक (खोज परिणाम में कट सकता है)', '१६० अक्षरांपेक्षा जास्त (शोध परिणामांत कापले जाऊ शकते)'),
     };
-  }, [charText]);
+  }, [charText, lang]);
+
+  const activeGuide = t.tools.guides[activeTool];
 
   return (
     <div>
@@ -380,23 +409,26 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
           <nav aria-label="Breadcrumb" className="text-xs text-slate-400 mb-3">
             <a
-              href="/"
+              href={routeToUrl({ view: 'home' }, lang)}
               onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
                 onNavigate({ view: 'home' });
               }}
               className="hover:text-white cursor-pointer"
             >
-              Home
+              {t.common.home}
             </a>{' '}
-            / <span className="text-slate-200">Free Online Tools</span>
+            / <span className="text-slate-200">{t.footer.freeOnlineTools}</span>
           </nav>
+          <p className="text-xs font-semibold uppercase tracking-wider text-blue-400 mb-2">
+            {t.tools.kicker}
+          </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white">
-            Free Online Utilities
+            {t.tools.title}
           </h1>
           <p className="mt-2.5 max-w-2xl text-sm sm:text-base text-slate-300">
-            Client-side calculators and editorial tools engineered for instant results. Every
-            calculation runs locally inside your browser.
+            {t.tools.subtitle}
           </p>
         </div>
       </section>
@@ -405,27 +437,27 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
         {/* Tool Selector Tabs */}
         <div
           role="tablist"
-          aria-label="Select online utility"
+          aria-label={t.footer.freeOnlineTools}
           className="flex flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1.5 mb-8"
         >
-          {TOOL_TABS.map((tab) => (
+          {TOOL_IDS.map((toolId) => (
             <a
-              key={tab.id}
-              href={routeToUrl({ view: 'tools', toolId: tab.id })}
+              key={toolId}
+              href={routeToUrl({ view: 'tools', toolId }, lang)}
               role="tab"
-              aria-selected={activeTool === tab.id}
+              aria-selected={activeTool === toolId}
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
-                onSelectTool(tab.id);
+                onSelectTool(toolId);
               }}
               className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                activeTool === tab.id
+                activeTool === toolId
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {tab.label}
+              {t.tools.items[toolId].name}
             </a>
           ))}
         </div>
@@ -437,7 +469,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-2xl font-semibold text-slate-900">
-                    Word Counter
+                    {t.tools.items['word-counter'].name}
                   </h2>
                   <button
                     type="button"
@@ -445,7 +477,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Clear</span>
+                    <span>{t.tools.wordCounter.clearBtn}</span>
                   </button>
                 </div>
 
@@ -453,19 +485,19 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                   rows={8}
                   value={wordText}
                   onChange={(e) => setWordText(e.target.value)}
-                  aria-label="Text input for word counter"
-                  placeholder="Paste or type your article draft here..."
+                  aria-label={t.tools.wordCounter.inputLabel}
+                  placeholder={t.tools.wordCounter.placeholder}
                   className="w-full rounded-lg border border-slate-300 p-4 text-sm leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                   {[
-                    ['Words', wordStats.wordCount],
-                    ['Characters', wordStats.charWithSpaces],
-                    ['No Spaces', wordStats.charWithoutSpaces],
-                    ['Sentences', wordStats.sentences],
-                    ['Paragraphs', wordStats.paragraphs],
-                    ['Est. Read Time', wordStats.readingLabel],
+                    [t.tools.wordCounter.words, wordStats.wordCount],
+                    [t.tools.wordCounter.characters, wordStats.charWithSpaces],
+                    [t.tools.charCounter.noSpaces, wordStats.charWithoutSpaces],
+                    [t.tools.wordCounter.sentences, wordStats.sentences],
+                    [t.tools.wordCounter.paragraphs, wordStats.paragraphs],
+                    [t.tools.wordCounter.readingTime, wordStats.readingLabel],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                       <div className="text-xs text-slate-500">{label}</div>
@@ -479,7 +511,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                 {wordStats.topWords.length > 0 && (
                   <div className="border-t border-slate-200 pt-4">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                      Frequent Terms (4+ letters)
+                      {t.tools.wordCounter.topTerms}
                     </h3>
                     <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-700">
                       {wordStats.topWords.map(([term, count]) => (
@@ -497,13 +529,13 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             {activeTool === 'percentage-calculator' && (
               <div className="space-y-8">
                 <h2 className="font-display text-2xl font-semibold text-slate-900">
-                  Percentage Calculator
+                  {t.tools.items['percentage-calculator'].name}
                 </h2>
 
                 <div className="space-y-6 divide-y divide-slate-200">
                   <div className="pt-1">
                     <h3 className="text-sm font-semibold text-slate-800 mb-3">
-                      1. What is X% of Y?
+                      1. {t.tools.percentageCalc.mode1Title}
                     </h3>
                     <div className="flex flex-wrap items-center gap-3">
                       <input
@@ -513,7 +545,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                         aria-label="Percentage value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
-                      <span className="text-sm text-slate-600">% of</span>
+                      <span className="text-sm text-slate-600">%</span>
                       <input
                         type="number"
                         value={pctB}
@@ -530,7 +562,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
 
                   <div className="pt-6">
                     <h3 className="text-sm font-semibold text-slate-800 mb-3">
-                      2. X is what percentage of Y?
+                      2. {t.tools.percentageCalc.mode2Title}
                     </h3>
                     <div className="flex flex-wrap items-center gap-3">
                       <input
@@ -540,7 +572,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                         aria-label="Part value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
-                      <span className="text-sm text-slate-600">out of</span>
+                      <span className="text-sm text-slate-600">/</span>
                       <input
                         type="number"
                         value={wholeVal}
@@ -557,10 +589,9 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
 
                   <div className="pt-6">
                     <h3 className="text-sm font-semibold text-slate-800 mb-3">
-                      3. Percentage Change (Increase / Decrease)
+                      3. {t.tools.percentageCalc.mode3Title}
                     </h3>
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-sm text-slate-600">From</span>
                       <input
                         type="number"
                         value={fromVal}
@@ -568,7 +599,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                         aria-label="Initial value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
-                      <span className="text-sm text-slate-600">to</span>
+                      <span className="text-sm text-slate-600">→</span>
                       <input
                         type="number"
                         value={toVal}
@@ -590,13 +621,13 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             {activeTool === 'age-calculator' && (
               <div className="space-y-6">
                 <h2 className="font-display text-2xl font-semibold text-slate-900">
-                  Age Calculator
+                  {t.tools.items['age-calculator'].name}
                 </h2>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="dob-input" className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Date of Birth
+                      {t.tools.ageCalc.dobLabel}
                     </label>
                     <input
                       id="dob-input"
@@ -608,7 +639,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                   </div>
                   <div>
                     <label htmlFor="ref-date-input" className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Calculate Age On
+                      {t.tools.ageCalc.targetLabel}
                     </label>
                     <input
                       id="ref-date-input"
@@ -627,27 +658,31 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 sm:col-span-3">
-                      <div className="text-xs text-slate-500">Exact Chronological Age</div>
+                      <div className="text-xs text-slate-500">
+                        {pickLang(lang, 'Exact Chronological Age', 'सटीक कालानुक्रमिक आयु', 'अचूक कालक्रमानुसार वय')}
+                      </div>
                       <div className="mt-1 font-mono-tabular text-2xl font-semibold text-slate-900">
-                        {ageResult.years} years, {ageResult.months} months, {ageResult.days} days
+                        {ageResult.years} {t.tools.ageCalc.years}, {ageResult.months} {t.tools.ageCalc.months}, {ageResult.days} {t.tools.ageCalc.days}
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                      <div className="text-xs text-slate-500">Total Days</div>
+                      <div className="text-xs text-slate-500">{t.tools.ageCalc.totalDays}</div>
                       <div className="mt-1 font-mono-tabular text-xl font-semibold text-slate-900">
                         {ageResult.totalDays?.toLocaleString()}
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                      <div className="text-xs text-slate-500">Total Weeks</div>
+                      <div className="text-xs text-slate-500">
+                        {pickLang(lang, 'Total Weeks', 'कुल सप्ताह', 'एकूण आठवडे')}
+                      </div>
                       <div className="mt-1 font-mono-tabular text-xl font-semibold text-slate-900">
                         {ageResult.totalWeeks?.toLocaleString()}
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                      <div className="text-xs text-slate-500">Next Birthday</div>
+                      <div className="text-xs text-slate-500">{t.tools.ageCalc.nextBirthday}</div>
                       <div className="mt-1 font-mono-tabular text-xl font-semibold text-blue-600">
-                        {ageResult.daysUntilNext} days
+                        {ageResult.daysUntilNext} {t.tools.ageCalc.days}
                       </div>
                     </div>
                   </div>
@@ -659,17 +694,17 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             {activeTool === 'unit-converter' && (
               <div className="space-y-6">
                 <h2 className="font-display text-2xl font-semibold text-slate-900">
-                  International Unit Converter
+                  {t.tools.items['unit-converter'].name}
                 </h2>
 
                 <div className="flex flex-wrap gap-1.5 rounded-lg bg-slate-100 p-1">
                   {(
                     [
-                      ['length', 'Length'],
-                      ['mass', 'Mass / Weight'],
-                      ['temperature', 'Temperature'],
-                      ['data', 'Digital Storage'],
-                      ['speed', 'Speed'],
+                      ['length', t.tools.unitConverter.categories.length],
+                      ['mass', t.tools.unitConverter.categories.mass],
+                      ['temperature', t.tools.unitConverter.categories.temperature],
+                      ['data', t.tools.unitConverter.categories.data],
+                      ['speed', t.tools.unitConverter.categories.speed],
                     ] as Array<[UnitCategory, string]>
                   ).map(([catKey, label]) => (
                     <button
@@ -690,7 +725,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label htmlFor="unit-value" className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Input Value
+                      {t.tools.unitConverter.valueLabel}
                     </label>
                     <input
                       id="unit-value"
@@ -700,7 +735,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                       className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                     />
                     <select
-                      aria-label="From unit"
+                      aria-label={t.tools.unitConverter.fromLabel}
                       value={unitFrom}
                       onChange={(e) => setUnitFrom(e.target.value)}
                       className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
@@ -715,13 +750,13 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
 
                   <div>
                     <div className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Converted Result
+                      {t.tools.unitConverter.resultLabel}
                     </div>
                     <div className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 font-mono-tabular text-sm font-semibold text-blue-600">
                       {convertedValue}
                     </div>
                     <select
-                      aria-label="To unit"
+                      aria-label={t.tools.unitConverter.toLabel}
                       value={unitTo}
                       onChange={(e) => setUnitTo(e.target.value)}
                       className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
@@ -742,7 +777,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-2xl font-semibold text-slate-900">
-                    Text Case Converter
+                    {t.tools.items['text-case-converter'].name}
                   </h2>
                   <button
                     type="button"
@@ -754,7 +789,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     {caseCopied ? <Check className="h-3.5 w-3.5 text-blue-600" /> : <Copy className="h-3.5 w-3.5" />}
-                    <span>{caseCopied ? 'Copied' : 'Copy Text'}</span>
+                    <span>{caseCopied ? t.tools.textCase.copiedBtn : t.tools.textCase.copyBtn}</span>
                   </button>
                 </div>
 
@@ -762,7 +797,8 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                   rows={6}
                   value={caseInput}
                   onChange={(e) => setCaseInput(e.target.value)}
-                  aria-label="Text input for case conversion"
+                  aria-label={t.tools.textCase.inputLabel}
+                  placeholder={t.tools.textCase.placeholder}
                   className="w-full rounded-lg border border-slate-300 p-4 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
 
@@ -796,7 +832,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-2xl font-semibold text-slate-900">
-                    Character Counter &amp; SEO Snippet Meter
+                    {t.tools.items['character-counter'].name}
                   </h2>
                   <button
                     type="button"
@@ -804,7 +840,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Clear</span>
+                    <span>{t.tools.wordCounter.clearBtn}</span>
                   </button>
                 </div>
 
@@ -812,16 +848,17 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                   rows={6}
                   value={charText}
                   onChange={(e) => setCharText(e.target.value)}
-                  aria-label="Text input for character counter"
+                  aria-label={t.tools.charCounter.inputLabel}
+                  placeholder={t.tools.charCounter.placeholder}
                   className="w-full rounded-lg border border-slate-300 p-4 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
                 />
 
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                   {[
-                    ['Characters', charStats.total],
-                    ['Without Spaces', charStats.noSpaces],
-                    ['UTF-8 Bytes', charStats.bytes],
-                    ['Lines', charStats.lines],
+                    [t.tools.charCounter.totalChars, charStats.total],
+                    [t.tools.charCounter.noSpaces, charStats.noSpaces],
+                    [t.tools.charCounter.bytesUtf8, charStats.bytes],
+                    [t.tools.charCounter.lines, charStats.lines],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                       <div className="text-xs text-slate-500">{label}</div>
@@ -834,11 +871,11 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
 
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
                   <div className="flex items-center justify-between text-slate-700">
-                    <span>SEO Title Guidance (≤ 60 chars):</span>
+                    <span>{t.tools.charCounter.seoTitleStatus}:</span>
                     <span className="font-medium text-slate-900">{charStats.titleStatus}</span>
                   </div>
                   <div className="flex items-center justify-between text-slate-700">
-                    <span>Meta Description Guidance (120–160 chars):</span>
+                    <span>{t.tools.charCounter.seoMetaStatus}:</span>
                     <span className="font-medium text-slate-900">{charStats.metaStatus}</span>
                   </div>
                 </div>
@@ -847,13 +884,13 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             {/* Helpful Tool Methodology & Reference Guide */}
             <section className="mt-8 border-t border-slate-200 pt-6 space-y-2.5">
               <h3 className="font-display text-lg font-semibold text-slate-900">
-                {TOOL_GUIDES[activeTool].heading}
+                {activeGuide.heading}
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed">
-                {TOOL_GUIDES[activeTool].overview}
+                {activeGuide.overview}
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs sm:text-sm text-slate-600">
-                {TOOL_GUIDES[activeTool].points.map((pt) => (
+                {activeGuide.points.map((pt) => (
                   <li key={pt}>{pt}</li>
                 ))}
               </ul>
@@ -864,12 +901,15 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             <AdSlot variant="rectangle" slotName="tools-sidebar" />
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
               <h3 className="font-display text-lg font-semibold text-slate-900 mb-2">
-                Privacy Guarantee
+                {t.tools.browserLocalBadge}
               </h3>
               <p className="text-xs leading-relaxed text-slate-600">
-                All six TRENDVERSE utilities execute directly inside your device browser using
-                vanilla JavaScript math and string APIs. Your inputs are never sent to external
-                servers.
+                {pickLang(
+                  lang,
+                  'All six TRENDVERSE utilities execute directly inside your device browser using vanilla JavaScript math and string APIs. Your inputs are never sent to external servers.',
+                  'TRENDVERSE के सभी छह टूल सीधे आपके ब्राउज़र में चलते हैं। आपका कोई भी टेक्स्ट या डेटा किसी बाहरी सर्वर पर नहीं भेजा जाता।',
+                  'TRENDVERSE मधील सर्व सहा साधने थेट तुमच्या ब्राउझरमध्ये कार्य करतात. तुमचा मजकूर किंवा आकडेवारी कोणत्याही बाह्य सर्व्हरवर पाठवली जात नाही.'
+                )}
               </p>
             </div>
           </aside>

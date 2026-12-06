@@ -1,13 +1,19 @@
 # TRENDVERSE Robots Directives
-# Production URL: https://trendverse-ten.vercel.app
+# Production URL: https://globaletrends.vercel.app
 
 User-agent: *
 Allow: /
+Allow: /hi
+Allow: /mr
 Allow: /search/label/
+Allow: /hi/search/label/
+Allow: /mr/search/label/
 Disallow: /api/
 Disallow: /*?q=
 Disallow: /*?query=
 Disallow: /*?s=
 Disallow: /search?
+Disallow: /hi/search?
+Disallow: /mr/search?
 
-Sitemap: https://trendverse-ten.vercel.app/sitemap.xml
+Sitemap: https://globaletrends.vercel.app/sitemap.xml

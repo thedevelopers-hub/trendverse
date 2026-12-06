@@ -122,7 +122,7 @@ export function syncThirdPartyScriptsWithConsent(consent: PrivacyConsentState): 
  * Strips query parameters and hash fragments so search inputs or PII are never transmitted.
  * Deduplicates by cleanPath so React StrictMode double-mounts or data refreshes never double-count.
  */
-export function trackSpaPageView(routeView: string): void {
+export function trackSpaPageView(routeView: string, lang?: string): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const cleanPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
 
@@ -138,11 +138,14 @@ export function trackSpaPageView(routeView: string): void {
 
   ensureGtagInterface();
 
+  const cleanLang = lang ? sanitizeEventString(lang, 10) : undefined;
+
   window.gtag?.('event', 'page_view', {
     page_title: document.title,
     page_path: cleanPath,
     page_location: `${window.location.origin}${cleanPath}`,
     route_view: sanitizeEventString(routeView, 40),
+    ...(cleanLang ? { page_language: cleanLang } : {}),
   });
 
   if (isSpaNavigation) {
@@ -151,6 +154,7 @@ export function trackSpaPageView(routeView: string): void {
       to_path: cleanPath,
       route_view: sanitizeEventString(routeView, 40),
       navigation_type: 'spa',
+      ...(cleanLang ? { page_language: cleanLang } : {}),
     });
   }
 }

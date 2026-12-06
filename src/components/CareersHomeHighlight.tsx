@@ -11,12 +11,15 @@ import {
 import { AppRoute } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
 import { trackCtaClick } from '../utils/thirdPartyScripts';
+import { useI18n } from '../i18n/index';
 
 interface CareersHomeHighlightProps {
   onNavigate: (route: AppRoute) => void;
 }
 
 export const CareersHomeHighlight: React.FC<CareersHomeHighlightProps> = ({ onNavigate }) => {
+  const { lang, t } = useI18n();
+
   const handleSpaNav = (e: React.MouseEvent, route: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -30,42 +33,44 @@ export const CareersHomeHighlight: React.FC<CareersHomeHighlightProps> = ({ onNa
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     {
-      title: 'Global Job Search',
-      subtitle: 'Live public boards & official Greenhouse/Lever employer feeds',
+      title: t.careers.highlightTracks.jobs.title,
+      subtitle: t.careers.highlightTracks.jobs.subtitle,
       tab: 'jobs',
       icon: Briefcase,
     },
     {
-      title: 'Internships & Student Center',
-      subtitle: 'Paid internships, fresher jobs, apprenticeships & free certs',
+      title: t.careers.highlightTracks.fresher.title,
+      subtitle: t.careers.highlightTracks.fresher.subtitle,
       tab: 'fresher',
       icon: GraduationCap,
     },
     {
-      title: 'Remote Work Radar',
-      subtitle: 'Country-verified remote & work-from-home openings',
+      title: t.careers.highlightTracks.remote.title,
+      subtitle: t.careers.highlightTracks.remote.subtitle,
       tab: 'remote',
       icon: Globe,
     },
     {
-      title: 'International Scholarships',
-      subtitle: 'Chevening, DAAD, Fulbright, Erasmus+, NSF & UKRI funding',
+      title: t.careers.highlightTracks.scholarships.title,
+      subtitle: t.careers.highlightTracks.scholarships.subtitle,
       tab: 'scholarships',
       icon: Award,
     },
     {
-      title: 'Government Portals',
-      subtitle: 'India (UPSC, SSC, NCS) + USA, UK, Canada, EU & APAC',
+      title: t.careers.highlightTracks.government.title,
+      subtitle: t.careers.highlightTracks.government.subtitle,
       tab: 'government',
       icon: Landmark,
     },
     {
-      title: '10 Free Career Tools',
-      subtitle: 'Resume Builder, ATS Checker, Salary Converter & Trackers',
+      title: t.careers.highlightTracks.tools.title,
+      subtitle: t.careers.highlightTracks.tools.subtitle,
       tab: 'tools',
       icon: Wrench,
     },
   ];
+
+  const careersUrl = routeToUrl({ view: 'careers', tab: 'overview' }, lang);
 
   return (
     <section
@@ -76,32 +81,29 @@ export const CareersHomeHighlight: React.FC<CareersHomeHighlightProps> = ({ onNa
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-blue-400">
-              TRENDVERSE CAREERS 1.0 · Free Public Opportunity Portal
+              {t.careers.highlightKicker}
             </p>
             <h2
               id="trendverse-careers-heading"
               className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl"
             >
-              Discover Opportunities. Build Your Future.
+              {t.careers.highlightHeading}
             </h2>
-            <p className="mt-1.5 max-w-2xl text-sm text-slate-300">
-              Explore live verified jobs, student internships, international scholarships, official
-              government recruitment portals, and 10 browser-local career utilities—zero paid accounts.
-            </p>
+            <p className="mt-1.5 max-w-2xl text-sm text-slate-300">{t.careers.highlightSubtitle}</p>
           </div>
           <a
-            href={routeToUrl({ view: 'careers', tab: 'overview' })}
+            href={careersUrl}
             onClick={(e) => {
               trackCtaClick({
                 ctaName: 'open_careers_portal',
                 ctaLocation: 'home_careers_highlight',
-                destination: '/careers',
+                destination: careersUrl,
               });
               handleSpaNav(e, { view: 'careers', tab: 'overview' });
             }}
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 transition-colors self-start cursor-pointer shrink-0"
           >
-            <span>Open Careers Portal</span>
+            <span>{t.careers.highlightOpenBtn}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </a>
         </div>
@@ -113,7 +115,7 @@ export const CareersHomeHighlight: React.FC<CareersHomeHighlightProps> = ({ onNa
             return (
               <a
                 key={track.tab}
-                href={routeToUrl(route)}
+                href={routeToUrl(route, lang)}
                 onClick={(e) => handleSpaNav(e, route)}
                 className="group block rounded-xl border border-white/15 bg-white/5 p-4 text-left hover:border-blue-400 hover:bg-white/10 transition-colors cursor-pointer"
               >

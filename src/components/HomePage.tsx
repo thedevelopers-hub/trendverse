@@ -18,7 +18,6 @@ import {
   TrendsResponse,
 } from '../../server/types';
 import { AppRoute, Article, EditorialDraft, ToolId } from '../types/editorial';
-import { EDITORIAL_CATEGORIES } from '../data/categories';
 import { routeToUrl } from '../utils/routes';
 import { trackCtaClick, trackFormSubmit } from '../utils/thirdPartyScripts';
 import { formatPublicationTimestamp, formatRelativeTime } from '../utils/timeFormat';
@@ -28,6 +27,8 @@ import { AdSlot } from './AdSlot';
 import { LiveWorldClock } from './LiveWorldClock';
 import { BreakingTicker } from './BreakingTicker';
 import { DeferredSection } from './DeferredSection';
+import { pickLang, useI18n } from '../i18n/index';
+import { getLocalizedArticles, getLocalizedCategories } from '../data/localizedContent';
 
 const WhatsNewFeature = lazy(() =>
   import('./WhatsNewFeature').then((m) => ({ default: m.WhatsNewFeature }))
@@ -107,61 +108,14 @@ interface HomePageProps {
   onNavigate: (route: AppRoute) => void;
 }
 
-const TOOL_CARDS: Array<{
-  id: ToolId;
-  name: string;
-  description: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  {
-    id: 'word-counter',
-    name: 'Word Counter',
-    description: 'Count words, sentences, paragraphs, and reading time instantly.',
-    icon: FileText,
-  },
-  {
-    id: 'percentage-calculator',
-    name: 'Percentage Calculator',
-    description: 'Compute ratios, percentage changes, and margins with precision.',
-    icon: Calculator,
-  },
-  {
-    id: 'age-calculator',
-    name: 'Age Calculator',
-    description: 'Calculate exact chronological age in years, months, and days.',
-    icon: Calendar,
-  },
-  {
-    id: 'unit-converter',
-    name: 'Unit Converter',
-    description: 'Convert length, mass, temperature, data storage, and speed.',
-    icon: Scale,
-  },
-  {
-    id: 'text-case-converter',
-    name: 'Text Case Converter',
-    description: 'Transform prose into Title Case, camelCase, snake_case, and more.',
-    icon: Type,
-  },
-  {
-    id: 'character-counter',
-    name: 'Character Counter',
-    description: 'Track UTF-8 bytes and optimal SEO title or description lengths.',
-    icon: Hash,
-  },
-];
-
-const NEWSROOM_DESK_SECTIONS: Array<{
-  label: string;
-  categories: NewsCategory[];
-}> = [
-  { label: 'Latest World News', categories: ['World'] },
-  { label: 'India News', categories: ['India'] },
-  { label: 'Technology & AI', categories: ['Technology', 'Artificial Intelligence'] },
-  { label: 'Business & Economy', categories: ['Business'] },
-  { label: 'Science & Space', categories: ['Science', 'Space', 'Climate'] },
-  { label: 'Entertainment', categories: ['Entertainment'] },
-];
+const TOOL_ICONS: Record<ToolId, React.ComponentType<{ className?: string }>> = {
+  'word-counter': FileText,
+  'percentage-calculator': Calculator,
+  'age-calculator': Calendar,
+  'unit-converter': Scale,
+  'text-case-converter': Type,
+  'character-counter': Hash,
+};
 
 export const HomePage: React.FC<HomePageProps> = ({
   articles,
@@ -200,14 +154,41 @@ export const HomePage: React.FC<HomePageProps> = ({
   onUpdateVisitCheckpoint,
   onNavigate,
 }) => {
+  const { lang, t } = useI18n();
   const [discoverTab, setDiscoverTab] = useState<'popular' | 'editors-pick' | 'most-read'>('editors-pick');
   const [email, setEmail] = useState('');
   const [newsletterError, setNewsletterError] = useState('');
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
+  const localizedArticles = useMemo(() => getLocalizedArticles(lang, articles), [articles, lang]);
+  const localizedCategories = useMemo(() => getLocalizedCategories(lang), [lang]);
+
+  const newsroomDesks: Array<{ label: string; categories: NewsCategory[] }> = useMemo(
+    () => [
+      { label: t.home.latestWorldNews, categories: ['World'] },
+      { label: t.home.indiaNews, categories: ['India'] },
+      { label: t.home.techAndAi, categories: ['Technology', 'Artificial Intelligence'] },
+      { label: t.home.businessAndMarkets, categories: ['Business'] },
+      { label: t.home.scienceAndSpace, categories: ['Science', 'Space', 'Climate'] },
+      { label: t.categories.entertainment.name, categories: ['Entertainment'] },
+    ],
+    [t]
+  );
+
+  const toolCards = useMemo(
+    () =>
+      (Object.keys(TOOL_ICONS) as ToolId[]).map((id) => ({
+        id,
+        name: t.tools.items[id].name,
+        description: t.tools.items[id].description,
+        icon: TOOL_ICONS[id],
+      })),
+    [t]
+  );
+
   const heroArticle = useMemo(
-    () => articles.find((a) => a.featured) || articles[0],
-    [articles]
+    () => localizedArticles.find((a) => a.featured) || localizedArticles[0],
+    [localizedArticles]
   );
 
   const topLiveDispatches = useMemo(
@@ -216,15 +197,22 @@ export const HomePage: React.FC<HomePageProps> = ({
   );
 
   const discoverList = useMemo(() => {
-    const grouped = articles.filter((a) => a.discoverGroup === discoverTab);
-    return (grouped.length > 0 ? grouped : articles).slice(0, 4);
-  }, [articles, discoverTab]);
+    const grouped = localizedArticles.filter((a) => a.discoverGroup === discoverTab);
+    return (grouped.length > 0 ? grouped : localizedArticles).slice(0, 4);
+  }, [localizedArticles, discoverTab]);
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
-      setNewsletterError('Please enter a valid international email address.');
+      setNewsletterError(
+        pickLang(
+          lang,
+          'Please enter a valid international email address.',
+          'कृपया एक मान्य ईमेल पता दर्ज करें।',
+          'कृपया वैध ईमेल पत्ता प्रविष्ट करा.'
+        )
+      );
       return;
     }
     setNewsletterError('');
@@ -258,23 +246,33 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-10 lg:py-12">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
               <p className="text-sm font-medium tracking-wide text-blue-400">
-                TRENDVERSE — Discover What&apos;s Next.
+                TRENDVERSE — {t.common.tagline}
               </p>
               <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
-                {liveBlogTitle && <span>Connected Blogger Feed: {liveBlogTitle}</span>}
+                {liveBlogTitle && (
+                  <span>
+                    {pickLang(lang, 'Connected Blogger Feed:', 'कनेक्टेड ब्लॉगर फ़ीड:', 'जोडलेले ब्लॉगर फीड:')}{' '}
+                    {liveBlogTitle}
+                  </span>
+                )}
                 <a
-                  href={routeToUrl({ view: 'ai-center' })}
+                  href={routeToUrl({ view: 'ai-center' }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'ai-center' })}
                   className="hover:text-white underline underline-offset-4 cursor-pointer"
                 >
-                  AI Intelligence Center
+                  {t.footer.aiCenter}
                 </a>
                 <a
-                  href={routeToUrl({ view: 'blogger-hub' })}
+                  href={routeToUrl({ view: 'blogger-hub' }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'blogger-hub' })}
                   className="hover:text-white underline underline-offset-4 cursor-pointer"
                 >
-                  Blogger Theme &amp; Drafts
+                  {pickLang(
+                    lang,
+                    'Blogger Theme & Drafts',
+                    'ब्लॉगर थीम और ड्राफ्ट',
+                    'ब्लॉगर थीम व मसुदे'
+                  )}
                 </a>
               </div>
             </div>
@@ -287,7 +285,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                     <span aria-hidden="true">·</span>
                     <time dateTime={heroArticle.publishedAt}>{heroArticle.publishedAt}</time>
                     <span aria-hidden="true">·</span>
-                    <span>{heroArticle.readTimeMinutes} min read</span>
+                    <span>
+                      {heroArticle.readTimeMinutes} {t.common.minRead}
+                    </span>
                   </div>
 
                   <h1 className="font-display text-3xl sm:text-4xl font-semibold leading-[1.14] tracking-tight text-white">
@@ -301,42 +301,42 @@ export const HomePage: React.FC<HomePageProps> = ({
 
                 <div className="mt-6 flex flex-wrap items-center gap-3">
                   <a
-                    href={routeToUrl({ view: 'article', slug: heroArticle.slug })}
+                    href={routeToUrl({ view: 'article', slug: heroArticle.slug }, lang)}
                     onClick={(e) => {
                       trackCtaClick({
                         ctaName: 'read_featured_editorial',
                         ctaLocation: 'hero',
-                        destination: routeToUrl({ view: 'article', slug: heroArticle.slug }),
+                        destination: routeToUrl({ view: 'article', slug: heroArticle.slug }, lang),
                       });
                       handleSpaNav(e, { view: 'article', slug: heroArticle.slug });
                     }}
                     className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 transition-colors cursor-pointer"
                   >
-                    <span>Read Editorial</span>
+                    <span>{t.home.readFeaturedStory}</span>
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                   <a
-                    href={routeToUrl({ view: 'briefing' })}
+                    href={routeToUrl({ view: 'briefing' }, lang)}
                     onClick={(e) => {
                       trackCtaClick({
                         ctaName: 'open_60s_briefing',
                         ctaLocation: 'hero',
-                        destination: '/briefing',
+                        destination: routeToUrl({ view: 'briefing' }, lang),
                       });
                       handleSpaNav(e, { view: 'briefing' });
                     }}
                     className="inline-flex items-center gap-2 rounded-lg border border-white/20 px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/10 transition-colors cursor-pointer"
                   >
-                    Your World in 60s
+                    {t.briefing.kicker}
                   </a>
                 </div>
               </div>
 
               <div className="lg:col-span-4">
                 <a
-                  href={routeToUrl({ view: 'article', slug: heroArticle.slug })}
+                  href={routeToUrl({ view: 'article', slug: heroArticle.slug }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'article', slug: heroArticle.slug })}
-                  aria-label={`Read featured editorial: ${heroArticle.title}`}
+                  aria-label={`${t.home.readFeaturedStory}: ${heroArticle.title}`}
                   className="group block w-full h-full overflow-hidden rounded-xl border border-white/10 text-left cursor-pointer"
                 >
                   <EditorialVisual
@@ -353,7 +353,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div>
                   <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
                     <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-400">
-                      Live Global Wire
+                      {pickLang(lang, 'Live Global Wire', 'लाइव ग्लोबल वायर', 'थेट जागतिक बातम्या')}
                     </h2>
                     <span className="text-[11px] text-slate-400">
                       {newsData?.status ? newsData.status.toUpperCase() : 'SYNC'}
@@ -362,7 +362,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="min-h-[244px]">
                     {topLiveDispatches.length === 0 ? (
                       newsLoading ? (
-                        <div className="divide-y divide-white/10" aria-label="Loading live news dispatches">
+                        <div className="divide-y divide-white/10" aria-label={t.common.loading}>
                           {[0, 1, 2, 3].map((idx) => (
                             <div key={idx} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
                               <div className="h-3 w-28 rounded bg-white/10" />
@@ -372,7 +372,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-300">No live items cached.</p>
+                        <p className="text-xs text-slate-300">
+                          {pickLang(lang, 'No live items cached.', 'कोई लाइव समाचार उपलब्ध नहीं है।', 'थेट बातम्या उपलब्ध नाहीत.')}
+                        </p>
                       )
                     ) : (
                       <div className="divide-y divide-white/10">
@@ -386,7 +388,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                           >
                             <div className="text-[11px] text-slate-300">
                               <span className="text-blue-400 font-medium">{item.publisher}</span> ·{' '}
-                              {formatRelativeTime(item.publishedAt)}
+                              {formatRelativeTime(item.publishedAt, Date.now(), lang)}
                             </div>
                             <div className="mt-1 text-xs font-medium text-slate-100 group-hover:text-blue-300 line-clamp-2 leading-snug">
                               {item.title}
@@ -398,18 +400,18 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </div>
                 </div>
                 <a
-                  href={routeToUrl({ view: 'news-center' })}
+                  href={routeToUrl({ view: 'news-center' }, lang)}
                   onClick={(e) => {
                     trackCtaClick({
                       ctaName: 'browse_news_desks',
                       ctaLocation: 'hero_wire',
-                      destination: '/news-center',
+                      destination: routeToUrl({ view: 'news-center' }, lang),
                     });
                     handleSpaNav(e, { view: 'news-center' });
                   }}
                   className="mt-3 pt-2.5 border-t border-white/10 inline-flex items-center gap-1 text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer"
                 >
-                  <span>Browse all 10 news desks</span>
+                  <span>{t.home.viewFullWire}</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
@@ -421,10 +423,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* FEATURE 3 (Homepage Section): What's New Since Your Last Visit */}
       <DeferredSection
         id="whats-new-section"
-        eyebrow="Personal Reader Digest"
-        title="What's New Since Your Last Visit"
-        description="Track newly arrived dispatches, bookmarks, and private browser-local reading history."
-        actionLabel="Open Full Digest"
+        eyebrow={t.whatsNew.title}
+        title={t.whatsNew.kicker}
+        description={t.whatsNew.subtitle}
+        actionLabel={pickLang(lang, 'Open Full Digest', 'पूर्ण संग्रह खोलें', 'संपूर्ण संग्रह उघडा')}
         actionRoute={{ view: 'whats-new' }}
         minHeightClass="min-h-[420px]"
         onNavigate={onNavigate}
@@ -433,7 +435,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           mode="section"
           visitorState={visitorState}
           liveNews={newsData?.items ?? []}
-          articles={articles}
+          articles={localizedArticles}
           trends={trendsData?.trends ?? []}
           useUtc={useUtc}
           onMarkRead={onMarkRead}
@@ -447,10 +449,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* FEATURE 1 (Homepage Section): Your World in 60 Seconds */}
       <DeferredSection
         id="world-in-60-seconds"
-        eyebrow="Your World in 60 Seconds"
-        title="Daily Global News Briefing & Audio Digest"
-        description="5 to 10 verified developments synthesized strictly from live RSS feeds with source links and browser audio playback."
-        actionLabel="Open Briefing Page"
+        eyebrow={t.briefing.kicker}
+        title={t.briefing.title}
+        description={t.briefing.subtitle}
+        actionLabel={pickLang(lang, 'Open Briefing Page', 'ब्रीफ़िंग पृष्ठ खोलें', 'सारांश पृष्ठ उघडा')}
         actionRoute={{ view: 'briefing' }}
         dark
         minHeightClass="min-h-[420px]"
@@ -480,10 +482,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* FEATURE 2 (Homepage Section): Trend Battle */}
       <DeferredSection
         id="trend-battle"
-        eyebrow="Trend Battle"
-        title="Compare Relative Topic Interest"
-        description="Compare public attention trajectories, peak interest dates, and related queries across topics."
-        actionLabel="Open Trend Battle Page"
+        eyebrow={t.trendBattle.kicker}
+        title={t.trendBattle.title}
+        description={t.trendBattle.subtitle}
+        actionLabel={pickLang(lang, 'Open Trend Battle Page', 'ट्रेंड बैटल खोलें', 'ट्रेंड बॅटल उघडा')}
         actionRoute={{ view: 'trend-battle' }}
         minHeightClass="min-h-[460px]"
         onNavigate={onNavigate}
@@ -494,10 +496,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 5. Global Trend Radar */}
       <DeferredSection
         id="trends-radar"
-        eyebrow="Global Trend Radar"
-        title="Real-Time Search Momentum"
-        description="Live regional search signals sourced directly from Google Trends official public RSS feeds."
-        actionLabel="Explore News & Trends"
+        eyebrow={t.newsCenter.radarKicker}
+        title={t.newsCenter.radarTitle}
+        description={t.newsCenter.radarSubtitle}
+        actionLabel={t.footer.liveNewsCenter}
         actionRoute={{ view: 'news-center' }}
         dark
         minHeightClass="min-h-[460px]"
@@ -513,13 +515,13 @@ export const HomePage: React.FC<HomePageProps> = ({
         />
       </DeferredSection>
 
-      {/* 6. Live Global News Center (All 10 Categories) */}
+      {/* 6. Live Global News Center */}
       <DeferredSection
         id="live-news-center"
-        eyebrow="Live Global News Center"
-        title="Verified International Feeds"
-        description="Reported external dispatches with original publisher attribution and timestamps across ten desks."
-        actionLabel="Open Full News Center"
+        eyebrow={t.newsCenter.kicker}
+        title={t.newsCenter.title}
+        description={t.newsCenter.subtitle}
+        actionLabel={t.home.viewFullWire}
         actionRoute={{ view: 'news-center' }}
         minHeightClass="min-h-[520px]"
         onNavigate={onNavigate}
@@ -544,20 +546,23 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 7-12. Regional & Vertical Newsroom Desks Grid */}
       <section className="mx-auto max-w-[1200px] px-4 sm:px-6 pb-14">
         <div className="border-b border-slate-200 pb-3 mb-7 flex items-baseline justify-between">
-          <h2 className="font-display text-2xl font-semibold text-slate-900">
-            Global Coverage by Desk
-          </h2>
+          <div>
+            <h2 className="font-display text-2xl font-semibold text-slate-900">
+              {t.home.deskSectionsHeading}
+            </h2>
+            <p className="text-xs text-slate-600 mt-1">{t.home.deskSectionsSubtitle}</p>
+          </div>
           <a
-            href={routeToUrl({ view: 'news-center' })}
+            href={routeToUrl({ view: 'news-center' }, lang)}
             onClick={(e) => handleSpaNav(e, { view: 'news-center' })}
-            className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
+            className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer shrink-0"
           >
-            Open Full News Center →
+            {t.home.viewFullWire} →
           </a>
         </div>
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {NEWSROOM_DESK_SECTIONS.map((desk) => {
+          {newsroomDesks.map((desk) => {
             const deskStories = (newsData?.items ?? [])
               .filter((item) => desk.categories.includes(item.category))
               .slice(0, 3);
@@ -573,7 +578,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                   </h3>
                   {deskStories.length === 0 ? (
                     <p className="text-xs text-slate-600 py-3">
-                      Awaiting verified dispatches for {desk.label}.
+                      {pickLang(
+                        lang,
+                        `Awaiting verified dispatches for ${desk.label}.`,
+                        `${desk.label} के लिए सत्यापित समाचार लोड हो रहे हैं।`,
+                        `${desk.label} साठी पडताळलेल्या बातम्या प्रतीक्षेत आहेत.`
+                      )}
                     </p>
                   ) : (
                     <div className="divide-y divide-slate-100">
@@ -587,7 +597,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                         >
                           <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
                             <span className="font-semibold text-blue-600">{story.publisher}</span>
-                            <span>{formatPublicationTimestamp(story.publishedAt, useUtc)}</span>
+                            <span>{formatPublicationTimestamp(story.publishedAt, useUtc, lang)}</span>
                           </div>
                           <div className="text-sm font-medium text-slate-900 group-hover:text-blue-600 leading-snug line-clamp-2 flex items-start justify-between gap-2">
                             <span>{story.title}</span>
@@ -607,17 +617,17 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 9. AI Intelligence Center */}
       <DeferredSection
         id="ai-intelligence-center"
-        eyebrow="AI Intelligence Center"
-        title="AI News, Verified Tools & Model Reference"
-        description="Live official AI research dispatches, verified tool directory, and model documentation links."
-        actionLabel="Open AI Center"
+        eyebrow={t.aiCenter.kicker}
+        title={t.aiCenter.title}
+        description={t.aiCenter.subtitle}
+        actionLabel={t.footer.aiCenter}
         actionRoute={{ view: 'ai-center' }}
         minHeightClass="min-h-[440px]"
         onNavigate={onNavigate}
       >
         <AIIntelligenceCenter
           newsItems={newsData?.items ?? []}
-          articles={articles}
+          articles={localizedArticles}
           useUtc={useUtc}
           onNavigate={onNavigate}
         />
@@ -626,10 +636,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 13. Global News Map */}
       <DeferredSection
         id="global-news-map"
-        eyebrow="Global News Map"
-        title="Explore Dispatches by Country & Region"
-        description="Interactive regional dispatch map using verified publisher region tags and country centroids."
-        actionLabel="Browse News Desks"
+        eyebrow={t.newsCenter.mapKicker}
+        title={t.newsCenter.mapTitle}
+        description={t.newsCenter.mapSubtitle}
+        actionLabel={t.footer.liveNewsCenter}
         actionRoute={{ view: 'news-center' }}
         minHeightClass="min-h-[440px]"
         onNavigate={onNavigate}
@@ -642,16 +652,14 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-7">
             <h2 className="font-display text-2xl font-semibold text-slate-900 mb-2">
-              Evergreen Editorial Archives
+              {t.home.editorialDesksHeading}
             </h2>
-            <p className="text-sm text-slate-600 mb-6">
-              Deep-dive explainers and Blogger-synced guides across six core editorial desks.
-            </p>
+            <p className="text-sm text-slate-600 mb-6">{t.home.editorialDesksSubtitle}</p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {EDITORIAL_CATEGORIES.map((cat) => (
+              {localizedCategories.map((cat) => (
                 <a
                   key={cat.slug}
-                  href={routeToUrl({ view: 'category', slug: cat.slug })}
+                  href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'category', slug: cat.slug })}
                   className="group block rounded-xl border border-slate-200 bg-white p-5 text-left hover:border-blue-500 transition-colors cursor-pointer"
                 >
@@ -672,13 +680,13 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="lg:col-span-5">
             <div className="rounded-xl border border-slate-200 bg-white p-6">
               <h2 className="font-display text-2xl font-semibold text-slate-900 mb-4">
-                Editor&apos;s Picks &amp; Most Read
+                {t.home.editorsPicksHeading}
               </h2>
               <div className="flex items-center gap-1 rounded-lg bg-slate-100 p-1 mb-5">
                 {[
-                  { id: 'editors-pick' as const, label: "Editor's Picks" },
-                  { id: 'popular' as const, label: 'Popular' },
-                  { id: 'most-read' as const, label: 'Most Read' },
+                  { id: 'editors-pick' as const, label: t.home.editorsPicksHeading },
+                  { id: 'popular' as const, label: pickLang(lang, 'Popular', 'लोकप्रिय', 'लोकप्रिय') },
+                  { id: 'most-read' as const, label: t.home.mostReadHeading },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -699,7 +707,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 {discoverList.map((item, idx) => (
                   <a
                     key={item.id}
-                    href={routeToUrl({ view: 'article', slug: item.slug })}
+                    href={routeToUrl({ view: 'article', slug: item.slug }, lang)}
                     onClick={(e) => handleSpaNav(e, { view: 'article', slug: item.slug })}
                     className="flex w-full items-start gap-4 py-3.5 text-left hover:bg-slate-50 px-2 rounded-lg transition-colors cursor-pointer"
                   >
@@ -708,7 +716,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </span>
                     <div>
                       <div className="text-xs text-slate-600">
-                        {item.categoryName} <span aria-hidden="true">·</span> {item.readTimeMinutes} min
+                        {item.categoryName} <span aria-hidden="true">·</span> {item.readTimeMinutes}{' '}
+                        {t.common.minRead}
                       </div>
                       <div className="mt-1 text-sm font-semibold text-slate-900 leading-snug">
                         {item.title}
@@ -725,10 +734,10 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* 16b. TRENDVERSE CAREERS 1.0 Portal Highlight */}
       <DeferredSection
         id="trendverse-careers-highlight"
-        eyebrow="TRENDVERSE CAREERS 1.0 · Free Public Opportunity Portal"
-        title="Discover Opportunities. Build Your Future."
-        description="Explore verified jobs, student internships, international scholarships, and official government portals."
-        actionLabel="Open Careers Portal"
+        eyebrow={t.careers.highlightKicker}
+        title={t.careers.highlightHeading}
+        description={t.careers.highlightSubtitle}
+        actionLabel={t.careers.highlightOpenBtn}
         actionRoute={{ view: 'careers', tab: 'overview' }}
         dark
         minHeightClass="min-h-[360px]"
@@ -741,36 +750,34 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-slate-200 pb-4 mb-8">
           <div>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-              Free Online Tools
+              {t.home.toolsHeading}
             </h2>
-            <p className="mt-1 text-sm text-slate-600">
-              Fast, browser-local calculators and text utilities. Zero server uploads or sign-up required.
-            </p>
+            <p className="mt-1 text-sm text-slate-600">{t.home.toolsSubtitle}</p>
           </div>
           <a
-            href={routeToUrl({ view: 'tools', toolId: 'word-counter' })}
+            href={routeToUrl({ view: 'tools', toolId: 'word-counter' }, lang)}
             onClick={(e) => {
               trackCtaClick({
                 ctaName: 'open_tool_suite',
                 ctaLocation: 'home_tools',
-                destination: '/tools/word-counter',
+                destination: routeToUrl({ view: 'tools', toolId: 'word-counter' }, lang),
               });
               handleSpaNav(e, { view: 'tools', toolId: 'word-counter' });
             }}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700 cursor-pointer shrink-0"
           >
-            <span>Open Full Tool Suite</span>
+            <span>{t.home.exploreAllTools}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </a>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {TOOL_CARDS.map((tool) => {
+          {toolCards.map((tool) => {
             const Icon = tool.icon;
             return (
               <a
                 key={tool.id}
-                href={routeToUrl({ view: 'tools', toolId: tool.id })}
+                href={routeToUrl({ view: 'tools', toolId: tool.id }, lang)}
                 onClick={(e) => handleSpaNav(e, { view: 'tools', toolId: tool.id })}
                 className="group block rounded-xl border border-slate-200 bg-white p-5 text-left hover:border-blue-500 transition-colors cursor-pointer"
               >
@@ -794,11 +801,20 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-7">
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-                The Daily Global Intelligence Digest
+                {pickLang(
+                  lang,
+                  'The Daily Global Intelligence Digest',
+                  'दैनिक वैश्विक समाचार एवं ज्ञान सारांश',
+                  'दैनिक जागतिक बातम्या व ज्ञान सारांश'
+                )}
               </h2>
               <p className="mt-2.5 text-sm leading-relaxed text-slate-300 max-w-xl">
-                Receive verified international news summaries, trend radar highlights, and
-                evergreen explainers. No spam or automated noise.
+                {pickLang(
+                  lang,
+                  'Receive verified international news summaries, trend radar highlights, and evergreen explainers. No spam or automated noise.',
+                  'सत्यापित अंतरराष्ट्रीय समाचार सारांश, ट्रेंड रडार हाइलाइट्स और सदाबहार विश्लेषक लेख पढ़ें। बिना किसी स्पैम या अवांछित संदेश के।',
+                  'पडताळलेले आंतरराष्ट्रीय बातम्यांचे सारांश, ट्रेंड रडार ठळक मुद्दे आणि सखोल संदर्भ लेख मिळवा. कोणताही स्पॅम नाही.'
+                )}
               </p>
             </div>
 
@@ -807,10 +823,21 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <div className="flex items-start gap-3 rounded-xl border border-blue-400/40 bg-blue-950/50 p-4 text-sm text-slate-100">
                   <Check className="h-5 w-5 text-blue-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
-                    <p className="font-semibold">Digest preference saved in browser</p>
+                    <p className="font-semibold">
+                      {pickLang(
+                        lang,
+                        'Digest preference saved in browser',
+                        'सारांश प्राथमिकता ब्राउज़र में सहेजी गई',
+                        'सारांश पसंती ब्राउझरमध्ये जतन केली'
+                      )}
+                    </p>
                     <p className="mt-1 text-xs text-slate-300">
-                      Your digest preference has been recorded locally on this device. No external
-                      mailing-list record is transmitted automatically.
+                      {pickLang(
+                        lang,
+                        'Your digest preference has been recorded locally on this device. No external mailing-list record is transmitted automatically.',
+                        'आपकी प्राथमिकता केवल इसी डिवाइस के ब्राउज़र में स्थानीय रूप से सहेजी गई है। किसी बाहरी मेलिंग सूची में स्वचालित रूप से डेटा नहीं भेजा जाता।',
+                        'तुमची पसंती या डिव्हाइसवर स्थानिक पातळीवर नोंदवली गेली आहे. बाह्य मेलिंग यादीत कोणताही डेटा पाठवला जात नाही.'
+                      )}
                     </p>
                   </div>
                 </div>
@@ -818,7 +845,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <form onSubmit={handleNewsletterSubmit} noValidate className="space-y-2.5">
                   <div className="flex flex-col gap-2.5 sm:flex-row">
                     <label htmlFor="newsletter-email" className="sr-only">
-                      Email address
+                      {t.policy.emailLabel}
                     </label>
                     <input
                       id="newsletter-email"
@@ -832,7 +859,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       type="submit"
                       className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Subscribe
+                      {pickLang(lang, 'Subscribe', 'सदस्यता लें', 'सदस्य व्हा')}
                     </button>
                   </div>
                   {newsletterError && (
@@ -841,17 +868,15 @@ export const HomePage: React.FC<HomePageProps> = ({
                     </p>
                   )}
                   <p className="text-[11px] text-slate-300">
-                    Read our{' '}
                     <a
-                      href={routeToUrl({ view: 'policy', pageId: 'privacy-policy' })}
+                      href={routeToUrl({ view: 'policy', pageId: 'privacy-policy' }, lang)}
                       onClick={(e) =>
                         handleSpaNav(e, { view: 'policy', pageId: 'privacy-policy' })
                       }
                       className="underline hover:text-white cursor-pointer"
                     >
-                      Privacy Policy
-                    </a>{' '}
-                    before subscribing.
+                      {t.consent.privacyPolicyLink}
+                    </a>
                   </p>
                 </form>
               )}

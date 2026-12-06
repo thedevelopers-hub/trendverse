@@ -285,6 +285,7 @@ export async function handleBriefingRequest(req: ApiRequest, res: ApiResponse): 
   let country = 'All Countries';
   let category = 'All Categories';
   let count = 7;
+  let language: 'en' | 'hi' | 'mr' = 'en';
   let collectedNewsItems: Awaited<ReturnType<typeof getLiveNews>>['items'] = [];
 
   try {
@@ -292,6 +293,7 @@ export async function handleBriefingRequest(req: ApiRequest, res: ApiResponse): 
     const forceRefresh = Boolean(body.refreshNews);
     country = typeof body.country === 'string' && body.country.trim() ? body.country.trim() : 'All Countries';
     category = typeof body.category === 'string' && body.category.trim() ? body.category.trim() : 'All Categories';
+    language = body.language === 'hi' || body.language === 'mr' ? body.language : 'en';
     const rawCount = Number(body.count);
     count = Number.isFinite(rawCount)
       ? Math.min(10, Math.max(5, Math.round(rawCount)))
@@ -305,6 +307,7 @@ export async function handleBriefingRequest(req: ApiRequest, res: ApiResponse): 
       country,
       category,
       count,
+      language,
       forceRefresh,
     });
     if (
@@ -327,9 +330,15 @@ export async function handleBriefingRequest(req: ApiRequest, res: ApiResponse): 
     );
     sendJson(res, 503, {
       id: `briefing-err-${Date.now()}`,
+      language,
       aiAvailable: false,
       fallbackMode: true,
-      label: 'Fallback Mode · Verified Live RSS Headlines (AI Summary Unavailable)',
+      label:
+        language === 'hi'
+          ? 'फ़ॉलबैक मोड · सत्यापित लाइव RSS सुर्खियाँ (AI सारांश अनुपलब्ध)'
+          : language === 'mr'
+          ? 'फॉलबॅक मोड · पडताळलेल्या थेट RSS मथळे (AI सारांश अनुपलब्ध)'
+          : 'Fallback Mode · Verified Live RSS Headlines (AI Summary Unavailable)',
       briefingDate: new Date().toISOString().slice(0, 10),
       generatedAt: new Date().toISOString(),
       modelName: primary,

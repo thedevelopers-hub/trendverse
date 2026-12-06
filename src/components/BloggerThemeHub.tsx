@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, RefreshCw } from 'lucide-react';
 import bloggerXmlSource from '../../blogger/trendverse-theme.xml?raw';
 import { AppRoute, EditorialDraft } from '../types/editorial';
-import { EDITORIAL_WORKFLOW_STEPS } from '../data/workflowAndPolicies';
+import { getLocalizedWorkflowSteps } from '../data/localizedContent';
+import { pickLang, useI18n } from '../i18n/index';
 import { fetchIntegrationsHealth, IntegrationsHealth } from '../services/newsroomApi';
 import { trackFormSubmit } from '../utils/thirdPartyScripts';
 
@@ -33,11 +34,13 @@ export const BloggerThemeHub: React.FC<BloggerThemeHubProps> = ({
   onResetFeed,
   onNavigate,
 }) => {
+  const { lang, t } = useI18n();
   const [activeTab, setActiveTab] = useState<HubTab>('architecture');
   const [blogUrlInput, setBlogUrlInput] = useState(connectedBlogUrl || '');
   const [copiedXml, setCopiedXml] = useState(false);
   const [copiedDraftId, setCopiedDraftId] = useState<string | null>(null);
   const [health, setHealth] = useState<IntegrationsHealth | null>(null);
+  const workflowSteps = getLocalizedWorkflowSteps(lang);
 
   useEffect(() => {
     fetchIntegrationsHealth()
@@ -100,16 +103,20 @@ export const BloggerThemeHub: React.FC<BloggerThemeHubProps> = ({
               onClick={() => onNavigate({ view: 'home' })}
               className="hover:text-white cursor-pointer"
             >
-              Home
+              {t.common.home}
             </button>{' '}
-            / <span className="text-slate-200">Blogger Theme, AI Automation &amp; Editorial Queue</span>
+            / <span className="text-slate-200">{t.seoRoutes.bloggerHubTitle}</span>
           </nav>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white">
-            Blogger Integration, Editorial Draft Queue &amp; Architecture
+            {pickLang(
+              lang,
+              'Blogger Integration, Editorial Draft Queue & Architecture',
+              'ब्लॉगर एकीकरण, संपादकीय ड्राफ्ट कतार और आर्किटेक्चर',
+              'ब्लॉगर एकत्रीकरण, संपादकीय मसुदा रांग आणि आर्किटेक्चर'
+            )}
           </h1>
           <p className="mt-3 max-w-2xl text-sm sm:text-base text-slate-300">
-            Production-ready Blogger (Blogspot) XML theme, live JSON-in-Script feed connector,
-            human-approved AI draft queue, modular integration health, and SEO/AdSense blueprints.
+            {t.seoRoutes.bloggerHubDescription}
           </p>
         </div>
       </section>
@@ -429,11 +436,11 @@ export const BloggerThemeHub: React.FC<BloggerThemeHubProps> = ({
         {/* TAB 3: 9-Step AI Content Workflow */}
         {activeTab === 'workflow' && (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {EDITORIAL_WORKFLOW_STEPS.map((step) => (
+            {workflowSteps.map((step) => (
               <div key={step.stepNumber} className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center justify-between text-xs mb-2">
                   <span className="font-mono-tabular font-semibold text-blue-600">
-                    Step {step.stepNumber}
+                    {pickLang(lang, 'Step', 'चरण', 'टप्पा')} {step.stepNumber}
                   </span>
                   <span className="text-slate-500">{step.owner}</span>
                 </div>

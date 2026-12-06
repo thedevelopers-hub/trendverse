@@ -23,6 +23,7 @@ import { CareerToolId } from '../../types/editorial';
 import { requestCareerAiAssist } from '../../services/careersApi';
 import { ApplicationTrackerEntry } from '../../utils/careerPreferences';
 import { trackFormSubmit } from '../../utils/thirdPartyScripts';
+import { LanguageCode, pickLang, useI18n } from '../../i18n/index';
 
 interface CareerToolsSuiteProps {
   activeTool: CareerToolId;
@@ -33,20 +34,32 @@ interface CareerToolsSuiteProps {
 
 const TOOL_TABS: Array<{
   id: CareerToolId;
-  label: string;
+  label: { en: string; hi: string; mr: string };
   icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'resume-builder', label: 'Resume Builder', icon: FileText },
-  { id: 'ats-checker', label: 'ATS Resume Checker', icon: FileCheck },
-  { id: 'cover-letter', label: 'Cover Letter Builder', icon: BookOpen },
-  { id: 'interview-practice', label: 'Interview Practice', icon: MessageSquare },
-  { id: 'salary-calculator', label: 'Salary Calculator', icon: DollarSign },
-  { id: 'hourly-converter', label: 'Hourly-to-Monthly', icon: Calculator },
-  { id: 'skills-gap', label: 'Skills Gap Checklist', icon: CheckSquare },
-  { id: 'career-paths', label: 'Career Path Explorer', icon: Compass },
-  { id: 'job-tracker', label: 'Job Tracker', icon: Briefcase },
-  { id: 'internship-tracker', label: 'Internship Tracker', icon: GraduationCap },
+  { id: 'resume-builder', label: { en: 'Resume Builder', hi: 'रिज़्यूमे बिल्डर', mr: 'रेझ्युमे बिल्डर' }, icon: FileText },
+  { id: 'ats-checker', label: { en: 'ATS Resume Checker', hi: 'ATS रिज़्यूमे जाँच', mr: 'ATS रेझ्युमे तपासणी' }, icon: FileCheck },
+  { id: 'cover-letter', label: { en: 'Cover Letter Builder', hi: 'कवर लेटर बिल्डर', mr: 'कव्हर लेटर बिल्डर' }, icon: BookOpen },
+  { id: 'interview-practice', label: { en: 'Interview Practice', hi: 'साक्षात्कार अभ्यास', mr: 'मुलाखत सराव' }, icon: MessageSquare },
+  { id: 'salary-calculator', label: { en: 'Salary Calculator', hi: 'वेतन कैलकुलेटर', mr: 'वेतन कॅल्क्युलेटर' }, icon: DollarSign },
+  { id: 'hourly-converter', label: { en: 'Hourly-to-Monthly', hi: 'प्रति घंटा से मासिक', mr: 'तासापासून मासिक' }, icon: Calculator },
+  { id: 'skills-gap', label: { en: 'Skills Gap Checklist', hi: 'कौशल अंतर सूची', mr: 'कौशल्य तपासणी यादी' }, icon: CheckSquare },
+  { id: 'career-paths', label: { en: 'Career Path Explorer', hi: 'करियर पथ एक्सप्लोरर', mr: 'करिअर मार्गदर्शक' }, icon: Compass },
+  { id: 'job-tracker', label: { en: 'Job Tracker', hi: 'नौकरी ट्रैकर', mr: 'नोकरी ट्रॅकर' }, icon: Briefcase },
+  { id: 'internship-tracker', label: { en: 'Internship Tracker', hi: 'इंटर्नशिप ट्रैकर', mr: 'इंटर्नशिप ट्रॅकर' }, icon: GraduationCap },
 ];
+
+function getStatusLabel(status: ApplicationTrackerEntry['status'], lang: LanguageCode): string {
+  const labels: Record<ApplicationTrackerEntry['status'], [string, string]> = {
+    Saved: ['सहेजा गया', 'जतन केलेले'],
+    Applied: ['आवेदन किया', 'अर्ज केला'],
+    Interview: ['साक्षात्कार', 'मुलाखत'],
+    Offer: ['प्रस्ताव', 'ऑफर'],
+    Closed: ['बंद', 'बंद'],
+  };
+  if (lang === 'en') return status;
+  return lang === 'hi' ? labels[status][0] : labels[status][1];
+}
 
 const CAREER_PATHS_DATA: Record<
   string,
@@ -125,6 +138,7 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
   applications,
   onSaveApplications,
 }) => {
+  const { lang } = useI18n();
   // 1. Resume Builder state
   const [resName, setResName] = useState('Aarav Sharma');
   const [resEmail, setResEmail] = useState('aarav.sharma@example.com');
@@ -333,15 +347,15 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
     <div className="space-y-6">
       {/* Tool Navigation Bar */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-4">
-        {TOOL_TABS.map((t) => {
-          const Icon = t.icon;
-          const isActive = activeTool === t.id;
+        {TOOL_TABS.map((tItem) => {
+          const Icon = tItem.icon;
+          const isActive = activeTool === tItem.id;
           return (
             <button
-              key={t.id}
+              key={tItem.id}
               type="button"
               onClick={() => {
-                onSelectTool(t.id);
+                onSelectTool(tItem.id);
                 setAiResponse(null);
               }}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
@@ -351,7 +365,7 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
               }`}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.label}</span>
+              <span>{tItem.label[lang]}</span>
             </button>
           );
         })}
@@ -362,11 +376,20 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="lg:col-span-6 space-y-3 rounded-xl border border-slate-200 bg-white p-5">
             <h3 className="font-display text-lg font-bold text-slate-900">
-              Clean ATS-Safe Resume Builder (100% Browser-Local)
+              {pickLang(
+                lang,
+                'Clean ATS-Safe Resume Builder (100% Browser-Local)',
+                'ATS-अनुकूल रिज़्यूमे बिल्डर (100% ब्राउज़र-आधारित)',
+                'ATS-अनुकूल रेझ्युमे बिल्डर (१००% ब्राउझर-आधारित)'
+              )}
             </h3>
             <p className="text-xs text-slate-600">
-              Fill out plain, single-column sections for maximum parser compatibility. Print to PDF or
-              copy plain text anytime.
+              {pickLang(
+                lang,
+                'Fill out plain, single-column sections for maximum parser compatibility. Print to PDF or copy plain text anytime.',
+                'बेहतर पार्सर संगतता के लिए सादे सिंगल-कॉलम अनुभाग भरें। कभी भी PDF प्रिंट करें या टेक्स्ट कॉपी करें।',
+                'सर्वोत्तम पार्सर सुसंगततेसाठी सिंगल-कॉलम विभाग भरा. कधीही PDF प्रिंट करा किंवा मजकूर कॉपी करा.'
+              )}
             </p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <input
@@ -1010,12 +1033,17 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
           <div>
             <h3 className="font-display text-lg font-bold text-slate-900">
               {trackerKind === 'internship'
-                ? 'Internship Application Tracker'
-                : 'Job Application Tracker'}{' '}
-              (Saved Privately in Your Browser)
+                ? pickLang(lang, 'Internship Application Tracker', 'इंटर्नशिप आवेदन ट्रैकर', 'इंटर्नशिप अर्ज ट्रॅकर')
+                : pickLang(lang, 'Job Application Tracker', 'नौकरी आवेदन ट्रैकर', 'नोकरी अर्ज ट्रॅकर')}{' '}
+              {pickLang(lang, '(Saved Privately in Your Browser)', '(आपके ब्राउज़र में निजी रूप से सहेजा गया)', '(तुमच्या ब्राउझरमध्ये खाजगीरीत्या साठवलेले)')}
             </h3>
             <p className="text-xs text-slate-600">
-              Add applications directly from listing cards using &ldquo;+ Track&rdquo; or enter them manually below. Zero login required.
+              {pickLang(
+                lang,
+                'Add applications directly from listing cards using "+ Track" or enter them manually below. Zero login required.',
+                'किसी भी सूची कार्ड पर "+ ट्रैक करें" दबाकर या नीचे विवरण भरकर आवेदन जोड़ें। लॉगिन आवश्यक नहीं।',
+                'कोणत्याही संधी कार्डवर "+ ट्रॅक करा" क्लिक करून किंवा खाली माहिती भरून अर्ज जोडा. लॉगिन आवश्यक नाही.'
+              )}
             </p>
           </div>
 
@@ -1028,7 +1056,11 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
               required
               value={trkTitle}
               onChange={(e) => setTrkTitle(e.target.value)}
-              placeholder={trackerKind === 'internship' ? 'Internship Role' : 'Job Title'}
+              placeholder={
+                trackerKind === 'internship'
+                  ? pickLang(lang, 'Internship Role', 'इंटर्नशिप भूमिका', 'इंटर्नशिप भूमिका')
+                  : pickLang(lang, 'Job Title', 'पद का नाम', 'पदाचे नाव')
+              }
               className="sm:col-span-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
             />
             <input
@@ -1036,21 +1068,25 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
               required
               value={trkOrg}
               onChange={(e) => setTrkOrg(e.target.value)}
-              placeholder="Company / Institution"
+              placeholder={pickLang(lang, 'Company / Institution', 'कंपनी / संस्थान', 'कंपनी / संस्था')}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
             />
             <input
               type="text"
               value={trkLoc}
               onChange={(e) => setTrkLoc(e.target.value)}
-              placeholder="Location / Remote"
+              placeholder={pickLang(lang, 'Location / Remote', 'स्थान / रिमोट', 'ठिकाण / रिमोट')}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
             />
             <input
               type="text"
               value={trkSalary}
               onChange={(e) => setTrkSalary(e.target.value)}
-              placeholder={trackerKind === 'internship' ? 'Stipend (Optional)' : 'Salary (Optional)'}
+              placeholder={
+                trackerKind === 'internship'
+                  ? pickLang(lang, 'Stipend (Optional)', 'मानदेय (वैकल्पिक)', 'विद्यावेतन (ऐच्छिक)')
+                  : pickLang(lang, 'Salary (Optional)', 'वेतन (वैकल्पिक)', 'वेतन (ऐच्छिक)')
+              }
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
             />
             <button
@@ -1058,13 +1094,18 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
               className="inline-flex items-center justify-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-700 cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add</span>
+              <span>{pickLang(lang, 'Add', 'जोड़ें', 'जोडा')}</span>
             </button>
           </form>
 
           {filteredApps.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">
-              No {trackerKind} applications tracked yet. Use &ldquo;+ Track&rdquo; on any live listing or add one above.
+              {pickLang(
+                lang,
+                `No ${trackerKind} applications tracked yet. Use "+ Track" on any live listing or add one above.`,
+                'अभी कोई आवेदन ट्रैक नहीं किया गया है। किसी भी लाइव सूची पर "+ ट्रैक करें" चुनें या ऊपर जोड़ें।',
+                'अद्याप कोणताही अर्ज ट्रॅक केलेला नाही. थेट सूचीवर "+ ट्रॅक करा" वापरा किंवा वर जोडा.'
+              )}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -1080,7 +1121,7 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
                     <p className="text-xs text-slate-500">
                       {entry.location}
                       {entry.stipendOrSalary ? ` · ${entry.stipendOrSalary}` : ''}
-                      {entry.deadline ? ` · Deadline: ${entry.deadline}` : ''}
+                      {entry.deadline ? ` · ${entry.deadline}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1094,11 +1135,11 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
                       }
                       className="rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
                     >
-                      <option value="Saved">Saved</option>
-                      <option value="Applied">Applied</option>
-                      <option value="Interview">Interview</option>
-                      <option value="Offer">Offer</option>
-                      <option value="Closed">Closed</option>
+                      {(['Saved', 'Applied', 'Interview', 'Offer', 'Closed'] as const).map((statusKey) => (
+                        <option key={statusKey} value={statusKey}>
+                          {getStatusLabel(statusKey, lang)}
+                        </option>
+                      ))}
                     </select>
                     <button
                       type="button"

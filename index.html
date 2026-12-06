@@ -65,7 +65,11 @@
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="author" content="Vicky — Founder &amp; Developer, TRENDVERSE" />
-    <link rel="canonical" href="https://trendverse-ten.vercel.app/" />
+    <link rel="canonical" href="https://globaletrends.vercel.app/" />
+    <link rel="alternate" hreflang="en" href="https://globaletrends.vercel.app/" />
+    <link rel="alternate" hreflang="hi" href="https://globaletrends.vercel.app/hi" />
+    <link rel="alternate" hreflang="mr" href="https://globaletrends.vercel.app/mr" />
+    <link rel="alternate" hreflang="x-default" href="https://globaletrends.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="TRENDVERSE" />
     <meta property="og:title" content="TRENDVERSE — Discover What's Next | International Media &amp; Tools" />
@@ -73,70 +77,72 @@
       property="og:description"
       content="TRENDVERSE delivers technology explainers, world affairs, finance education, science insights, career tools, and free utilities for global readers."
     />
-    <meta property="og:url" content="https://trendverse-ten.vercel.app/" />
+    <meta property="og:url" content="https://globaletrends.vercel.app/" />
     <meta property="og:locale" content="en_US" />
-    <meta property="og:image" content="https://trendverse-ten.vercel.app/og-image.png" />
+    <meta property="og:locale:alternate" content="hi_IN" />
+    <meta property="og:locale:alternate" content="mr_IN" />
+    <meta property="og:image" content="https://globaletrends.vercel.app/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="TRENDVERSE — Discover What's Next | International Media &amp; Tools" />
     <meta
       name="twitter:description"
       content="TRENDVERSE delivers technology explainers, world affairs, finance education, science insights, career tools, and free utilities for global readers."
     />
-    <meta name="twitter:url" content="https://trendverse-ten.vercel.app/" />
-    <meta name="twitter:image" content="https://trendverse-ten.vercel.app/og-image.png" />
+    <meta name="twitter:url" content="https://globaletrends.vercel.app/" />
+    <meta name="twitter:image" content="https://globaletrends.vercel.app/og-image.png" />
     <script type="application/ld+json" id="trendverse-route-schema">
       {
         "@context": "https://schema.org",
         "@graph": [
           {
             "@type": "Person",
-            "@id": "https://trendverse-ten.vercel.app/#founder-vicky",
+            "@id": "https://globaletrends.vercel.app/#founder-vicky",
             "name": "Vicky",
             "jobTitle": "Founder, Developer & Managing Editor",
             "description": "Founder, Developer, and Managing Editor of TRENDVERSE.",
-            "worksFor": { "@id": "https://trendverse-ten.vercel.app/#organization" }
+            "worksFor": { "@id": "https://globaletrends.vercel.app/#organization" }
           },
           {
             "@type": "Organization",
-            "@id": "https://trendverse-ten.vercel.app/#organization",
+            "@id": "https://globaletrends.vercel.app/#organization",
             "name": "TRENDVERSE",
-            "url": "https://trendverse-ten.vercel.app/",
+            "url": "https://globaletrends.vercel.app/",
             "logo": {
               "@type": "ImageObject",
-              "url": "https://trendverse-ten.vercel.app/logo.png",
+              "url": "https://globaletrends.vercel.app/logo.png",
               "width": 512,
               "height": 512
             },
             "description": "Discover What's Next. An independent global digital platform founded and developed by Vicky.",
             "slogan": "Discover What's Next.",
-            "founder": { "@id": "https://trendverse-ten.vercel.app/#founder-vicky" },
-            "publishingPrinciples": "https://trendverse-ten.vercel.app/policy/editorial-policy",
-            "correctionsPolicy": "https://trendverse-ten.vercel.app/policy/corrections-policy",
-            "actionableFeedbackPolicy": "https://trendverse-ten.vercel.app/policy/contact",
-            "masthead": "https://trendverse-ten.vercel.app/policy/about",
-            "ownershipFundingInfo": "https://trendverse-ten.vercel.app/policy/about",
+            "founder": { "@id": "https://globaletrends.vercel.app/#founder-vicky" },
+            "publishingPrinciples": "https://globaletrends.vercel.app/policy/editorial-policy",
+            "correctionsPolicy": "https://globaletrends.vercel.app/policy/corrections-policy",
+            "actionableFeedbackPolicy": "https://globaletrends.vercel.app/policy/contact",
+            "masthead": "https://globaletrends.vercel.app/policy/about",
+            "ownershipFundingInfo": "https://globaletrends.vercel.app/policy/about",
             "contactPoint": {
               "@type": "ContactPoint",
               "contactType": "editorial",
               "email": "ui.vicky2002@gmail.com",
-              "availableLanguage": "English"
+              "availableLanguage": ["English", "Hindi", "Marathi"]
             }
           },
           {
             "@type": "WebSite",
-            "@id": "https://trendverse-ten.vercel.app/#website",
+            "@id": "https://globaletrends.vercel.app/#website",
             "name": "TRENDVERSE",
-            "url": "https://trendverse-ten.vercel.app/",
-            "inLanguage": "en",
-            "publisher": { "@id": "https://trendverse-ten.vercel.app/#organization" },
-            "creator": { "@id": "https://trendverse-ten.vercel.app/#founder-vicky" }
+            "url": "https://globaletrends.vercel.app/",
+            "inLanguage": ["en", "hi", "mr"],
+            "publisher": { "@id": "https://globaletrends.vercel.app/#organization" },
+            "creator": { "@id": "https://globaletrends.vercel.app/#founder-vicky" }
           }
         ]
       }
     </script>
     <!-- SEO_HEAD_END -->
 
-    <!-- Icon, Typography & Agentic Resource Discovery -->
+    <!-- Icon, Typography (Latin + Devanagari) & Agentic Resource Discovery -->
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="ard" href="/.well-known/ard.json" type="application/json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -144,17 +150,17 @@
     <link
       rel="preload"
       as="style"
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
       media="print"
       onload="this.media='all'"
     />
     <noscript>
       <link
-        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet"
       />
     </noscript>

@@ -5,6 +5,7 @@ import {
   formatLiveClock,
   WORLD_CLOCK_CITIES,
 } from '../utils/timeFormat';
+import { useI18n } from '../i18n/index';
 
 interface LiveWorldClockProps {
   useUtc: boolean;
@@ -12,6 +13,7 @@ interface LiveWorldClockProps {
 }
 
 export const LiveWorldClock: React.FC<LiveWorldClockProps> = ({ useUtc, onToggleUtc }) => {
+  const { lang, t } = useI18n();
   const [now, setNow] = useState<Date>(() => new Date());
 
   useEffect(() => {
@@ -21,20 +23,20 @@ export const LiveWorldClock: React.FC<LiveWorldClockProps> = ({ useUtc, onToggle
     return () => window.clearInterval(timer);
   }, []);
 
-  const primary = formatLiveClock(now, useUtc);
+  const primary = formatLiveClock(now, useUtc, lang);
   const minuteBucket = Math.floor(now.getTime() / 60000);
   const cityClocks = useMemo(
     () =>
       WORLD_CLOCK_CITIES.map((item) => ({
         city: item.city,
-        ...formatCityClock(new Date(minuteBucket * 60000), item.timeZone),
+        ...formatCityClock(new Date(minuteBucket * 60000), item.timeZone, lang),
       })),
-    [minuteBucket]
+    [minuteBucket, lang]
   );
 
   return (
     <section
-      aria-label="Live date, time, and world clock"
+      aria-label={t.clock.ariaLabel}
       className="bg-[#060b16] text-slate-200 border-b border-white/10"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-3">
@@ -57,7 +59,7 @@ export const LiveWorldClock: React.FC<LiveWorldClockProps> = ({ useUtc, onToggle
 
             <div
               role="group"
-              aria-label="Display timezone preference"
+              aria-label={t.clock.ariaLabel}
               className="inline-flex items-center rounded-md bg-white/5 p-0.5 border border-white/10"
             >
               <button
@@ -67,7 +69,7 @@ export const LiveWorldClock: React.FC<LiveWorldClockProps> = ({ useUtc, onToggle
                   !useUtc ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                Local
+                {t.clock.local}
               </button>
               <button
                 type="button"
@@ -76,7 +78,7 @@ export const LiveWorldClock: React.FC<LiveWorldClockProps> = ({ useUtc, onToggle
                   useUtc ? 'bg-blue-600 text-white' : 'text-slate-300 hover:text-white'
                 }`}
               >
-                UTC
+                {t.clock.utc}
               </button>
             </div>
           </div>

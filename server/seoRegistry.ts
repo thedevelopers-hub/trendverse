@@ -1,21 +1,78 @@
 import { EVERGREEN_ARTICLES, getArticleBySlug } from '../src/data/articles.js';
 import { EDITORIAL_CATEGORIES, getCategoryBySlug } from '../src/data/categories.js';
 import { FOUNDER_BRAND_IDENTITY, POLICY_PAGES } from '../src/data/workflowAndPolicies.js';
-import { Article, CategoryInfo, PolicyPageId } from '../src/types/editorial.js';
+import { ARTICLES_HI } from '../src/data/articlesHi.js';
+import { ARTICLES_MR } from '../src/data/articlesMr.js';
+import {
+  AI_MODEL_SUMMARIES_HI,
+  AI_TOOL_SUMMARIES_HI,
+  AUTHOR_PROFILES_HI,
+  EDITORIAL_WORKFLOW_STEPS_HI,
+  POLICY_PAGES_HI,
+} from '../src/data/policiesHi.js';
+import {
+  AI_MODEL_SUMMARIES_MR,
+  AI_TOOL_SUMMARIES_MR,
+  AUTHOR_PROFILES_MR,
+  EDITORIAL_WORKFLOW_STEPS_MR,
+  POLICY_PAGES_MR,
+} from '../src/data/policiesMr.js';
+import {
+  getLocalizedArticle,
+  getLocalizedCategory,
+  getLocalizedPolicyPage,
+  registerLocaleContentBundle,
+} from '../src/data/localizedContent.js';
+import {
+  getServerDictionary,
+  LANGUAGE_META,
+  LanguageCode,
+  SUPPORTED_LANGUAGES,
+} from '../src/i18n/serverRegistry.js';
+import { detectLanguageFromPath, localizePath } from '../src/utils/routes.js';
+import { Article, CategoryInfo, PolicyPageId, ToolId } from '../src/types/editorial.js';
 
-export const DEFAULT_PRODUCTION_ORIGIN = 'https://trendverse-ten.vercel.app';
+// Synchronously register Hindi and Marathi content bundles in Node/Serverless contexts
+registerLocaleContentBundle('hi', {
+  articles: ARTICLES_HI,
+  policies: POLICY_PAGES_HI,
+  workflow: EDITORIAL_WORKFLOW_STEPS_HI,
+  authors: AUTHOR_PROFILES_HI,
+  aiToolSummaries: AI_TOOL_SUMMARIES_HI,
+  aiModelSummaries: AI_MODEL_SUMMARIES_HI,
+});
+
+registerLocaleContentBundle('mr', {
+  articles: ARTICLES_MR,
+  policies: POLICY_PAGES_MR,
+  workflow: EDITORIAL_WORKFLOW_STEPS_MR,
+  authors: AUTHOR_PROFILES_MR,
+  aiToolSummaries: AI_TOOL_SUMMARIES_MR,
+  aiModelSummaries: AI_MODEL_SUMMARIES_MR,
+});
+
+export const DEFAULT_PRODUCTION_ORIGIN = 'https://globaletrends.vercel.app';
+
+export interface HreflangAlternate {
+  hreflang: 'en' | 'hi' | 'mr' | 'x-default';
+  href: string;
+}
 
 export interface SitemapEntry {
   loc: string;
   lastmod: string;
   changefreq: 'hourly' | 'daily' | 'weekly' | 'monthly';
   priority: string;
+  alternates?: HreflangAlternate[];
 }
 
 export interface RouteSeoData {
+  lang: LanguageCode;
+  isNotFound?: boolean;
   title: string;
   description: string;
   canonicalUrl?: string;
+  alternates?: HreflangAlternate[];
   robots: string;
   ogType: 'website' | 'article';
   imageUrl?: string;
@@ -29,7 +86,7 @@ export interface RouteSeoData {
 }
 
 export const TOOL_SEO_ITEMS: Array<{
-  id: string;
+  id: ToolId;
   label: string;
   title: string;
   description: string;
@@ -92,7 +149,7 @@ export const TOOL_SEO_ITEMS: Array<{
 ];
 
 export const CAREERS_TAB_SEO: Array<{
-  tab: string;
+  tab: 'overview' | 'jobs' | 'internships' | 'remote' | 'fresher' | 'scholarships' | 'government' | 'tools';
   path: string;
   label: string;
   title: string;
@@ -190,6 +247,7 @@ export function resolveSiteOrigin(env: Record<string, string | undefined> = proc
       /^https?:\/\//i.test(cleaned) &&
       !cleaned.includes('example.com') &&
       !cleaned.includes('YOUR-DOMAIN') &&
+      !cleaned.includes('trendverse-ten.vercel.app') &&
       !cleaned.includes('localhost') &&
       !cleaned.includes('127.0.0.1') &&
       !cleaned.includes('.run.app')
@@ -198,6 +256,16 @@ export function resolveSiteOrigin(env: Record<string, string | undefined> = proc
     }
   }
   return DEFAULT_PRODUCTION_ORIGIN;
+}
+
+function buildHreflangAlternates(origin: string, basePath: string): HreflangAlternate[] {
+  const enHref = `${origin}${localizePath(basePath, 'en')}`;
+  return [
+    { hreflang: 'en', href: enHref },
+    { hreflang: 'hi', href: `${origin}${localizePath(basePath, 'hi')}` },
+    { hreflang: 'mr', href: `${origin}${localizePath(basePath, 'mr')}` },
+    { hreflang: 'x-default', href: enHref },
+  ];
 }
 
 function escapeHtml(text: string): string {
@@ -242,40 +310,63 @@ function computeArticleWordCount(article: Article): number {
   return chunks.join(' ').trim().split(/\s+/).filter(Boolean).length;
 }
 
-function resolveRoutePathForLink(route: NonNullable<Article['contextualLinks']>[number]['route']): string {
+function resolveRoutePathForLink(
+  route: NonNullable<Article['contextualLinks']>[number]['route'],
+  lang: LanguageCode
+): string {
+  let basePath = '/';
   switch (route.view) {
     case 'home':
-      return '/';
+      basePath = '/';
+      break;
     case 'article':
-      return `/article/${encodeURIComponent(route.slug)}`;
+      basePath = `/article/${encodeURIComponent(route.slug)}`;
+      break;
     case 'category':
-      return `/search/label/${encodeURIComponent(
+      basePath = `/search/label/${encodeURIComponent(
         EDITORIAL_CATEGORIES.find((c) => c.slug === route.slug)?.bloggerLabel || route.slug
       )}`;
+      break;
     case 'tools':
-      return route.toolId ? `/tools/${encodeURIComponent(route.toolId)}` : '/tools';
+      basePath = route.toolId ? `/tools/${encodeURIComponent(route.toolId)}` : '/tools';
+      break;
     case 'ai-center':
-      return '/ai-center';
+      basePath = '/ai-center';
+      break;
     case 'news-center':
-      return '/news-center';
+      basePath = '/news-center';
+      break;
     case 'briefing':
-      return '/briefing';
+      basePath = '/briefing';
+      break;
     case 'trend-battle':
-      return '/trend-battle';
+      basePath = '/trend-battle';
+      break;
     case 'whats-new':
-      return '/whats-new';
+      basePath = '/whats-new';
+      break;
     case 'careers':
-      return route.tab === 'overview' ? '/careers' : `/careers/${route.tab}`;
+      basePath = route.tab === 'overview' ? '/careers' : `/careers/${route.tab}`;
+      break;
     case 'blogger-hub':
-      return '/blogger-theme';
+      basePath = '/blogger-theme';
+      break;
     case 'policy':
-      return `/policy/${encodeURIComponent(route.pageId)}`;
+      basePath = `/policy/${encodeURIComponent(route.pageId)}`;
+      break;
     case 'not-found':
       return route.attemptedPath || '/';
   }
+  return localizePath(basePath, lang);
 }
 
-function buildCoreNodes(origin: string, pageUrl: string, title: string, pageType = 'WebPage') {
+function buildCoreNodes(
+  origin: string,
+  pageUrl: string,
+  title: string,
+  lang: LanguageCode = 'en',
+  pageType = 'WebPage'
+) {
   return [
     {
       '@type': 'Person',
@@ -298,18 +389,18 @@ function buildCoreNodes(origin: string, pageUrl: string, title: string, pageType
       },
       slogan: FOUNDER_BRAND_IDENTITY.tagline,
       description:
-        'Discover What\'s Next. An independent global digital media, live trend intelligence, careers, and free utilities platform founded and developed by Vicky.',
+        "Discover What's Next. An independent global digital media, live trend intelligence, careers, and free utilities platform founded and developed by Vicky.",
       founder: { '@id': `${origin}/#founder-vicky` },
-      publishingPrinciples: `${origin}/policy/editorial-policy`,
-      correctionsPolicy: `${origin}/policy/corrections-policy`,
-      actionableFeedbackPolicy: `${origin}/policy/contact`,
-      masthead: `${origin}/policy/about`,
-      ownershipFundingInfo: `${origin}/policy/about`,
+      publishingPrinciples: `${origin}${localizePath('/policy/editorial-policy', lang)}`,
+      correctionsPolicy: `${origin}${localizePath('/policy/corrections-policy', lang)}`,
+      actionableFeedbackPolicy: `${origin}${localizePath('/policy/contact', lang)}`,
+      masthead: `${origin}${localizePath('/policy/about', lang)}`,
+      ownershipFundingInfo: `${origin}${localizePath('/policy/about', lang)}`,
       contactPoint: {
         '@type': 'ContactPoint',
         contactType: 'editorial',
         email: FOUNDER_BRAND_IDENTITY.contactEmail,
-        availableLanguage: 'English',
+        availableLanguage: ['English', 'Hindi', 'Marathi'],
       },
     },
     {
@@ -317,7 +408,7 @@ function buildCoreNodes(origin: string, pageUrl: string, title: string, pageType
       '@id': `${origin}/#website`,
       name: FOUNDER_BRAND_IDENTITY.brandName,
       url: `${origin}/`,
-      inLanguage: 'en',
+      inLanguage: ['en', 'hi', 'mr'],
       publisher: { '@id': `${origin}/#organization` },
       creator: { '@id': `${origin}/#founder-vicky` },
     },
@@ -326,47 +417,70 @@ function buildCoreNodes(origin: string, pageUrl: string, title: string, pageType
       '@id': `${pageUrl}#webpage`,
       url: pageUrl,
       name: title,
-      inLanguage: 'en',
+      inLanguage: lang,
       isPartOf: { '@id': `${origin}/#website` },
       publisher: { '@id': `${origin}/#organization` },
     },
   ];
 }
 
-function renderNoscriptFooterLinks(): string {
-  const catLinks = EDITORIAL_CATEGORIES.map(
-    (c) =>
-      `<li><a href="/search/label/${encodeURIComponent(c.bloggerLabel)}">${escapeHtml(c.name)}</a></li>`
-  ).join('');
+function renderNoscriptFooterLinks(lang: LanguageCode): string {
+  const t = getServerDictionary(lang);
+  const catLinks = EDITORIAL_CATEGORIES.map((c) => {
+    const loc = getLocalizedCategory(c.slug, lang) || c;
+    const href = localizePath(`/search/label/${encodeURIComponent(c.bloggerLabel)}`, lang);
+    return `<li><a href="${href}">${escapeHtml(loc.name)}</a></li>`;
+  }).join('');
+
   const policyLinks = (Object.keys(POLICY_PAGES) as PolicyPageId[])
-    .map(
-      (id) =>
-        `<li><a href="/policy/${encodeURIComponent(id)}">${escapeHtml(POLICY_PAGES[id].title)}</a></li>`
-    )
+    .map((id) => {
+      const locPolicy = getLocalizedPolicyPage(id, lang);
+      const href = localizePath(`/policy/${encodeURIComponent(id)}`, lang);
+      return `<li><a href="${href}">${escapeHtml(locPolicy.title)}</a></li>`;
+    })
     .join('');
+
+  const langSwitchLinks = SUPPORTED_LANGUAGES.map((code) => {
+    const label = LANGUAGE_META[code].nativeLabel;
+    const href = localizePath('/', code);
+    return `<a href="${href}" hreflang="${code}">${escapeHtml(label)}</a>`;
+  }).join(' · ');
+
   return `
     <nav aria-label="TRENDVERSE Directory">
-      <h2>Explore TRENDVERSE</h2>
+      <p>${escapeHtml(t.header.languageLabel)}: ${langSwitchLinks}</p>
+      <h2>TRENDVERSE</h2>
       <ul>
-        <li><a href="/">Home Newsroom</a></li>
-        <li><a href="/briefing">Your World in 60 Seconds</a></li>
-        <li><a href="/news-center">Live Global News Center</a></li>
-        <li><a href="/ai-center">AI Intelligence Center</a></li>
-        <li><a href="/trend-battle">Trend Battle</a></li>
-        <li><a href="/careers">TRENDVERSE CAREERS</a></li>
-        <li><a href="/tools">Free Online Tools</a></li>
+        <li><a href="${localizePath('/', lang)}">${escapeHtml(t.common.home)}</a></li>
+        <li><a href="${localizePath('/briefing', lang)}">${escapeHtml(t.header.navBriefing)}</a></li>
+        <li><a href="${localizePath('/news-center', lang)}">${escapeHtml(t.header.navNewsroom)}</a></li>
+        <li><a href="${localizePath('/ai-center', lang)}">${escapeHtml(t.footer.aiCenter)}</a></li>
+        <li><a href="${localizePath('/trend-battle', lang)}">${escapeHtml(t.header.navTrendBattle)}</a></li>
+        <li><a href="${localizePath('/careers', lang)}">${escapeHtml(t.careers.portalTitle)}</a></li>
+        <li><a href="${localizePath('/tools', lang)}">${escapeHtml(t.footer.freeOnlineTools)}</a></li>
       </ul>
-      <h3>Editorial Desks</h3>
+      <h3>${escapeHtml(t.footer.sectionsHeading)}</h3>
       <ul>${catLinks}</ul>
-      <h3>Institutional &amp; Policies</h3>
+      <h3>${escapeHtml(t.footer.institutionalHeading)}</h3>
       <ul>${policyLinks}</ul>
     </nav>
   `.trim();
 }
 
-function buildArticleSeo(article: Article, origin: string): RouteSeoData {
-  const canonicalUrl = `${origin}/article/${encodeURIComponent(article.slug)}`;
-  const categoryUrl = `${origin}/search/label/${encodeURIComponent(article.categoryName)}`;
+function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCode): RouteSeoData {
+  const t = getServerDictionary(lang);
+  const article = getLocalizedArticle(baseArticle, lang);
+  const basePath = `/article/${encodeURIComponent(article.slug)}`;
+  const localizedPath = localizePath(basePath, lang);
+  const canonicalUrl = `${origin}${localizedPath}`;
+
+  const locCat = getLocalizedCategory(article.category, lang);
+  const categoryBloggerLabel = locCat?.bloggerLabel || baseArticle.categoryName;
+  const categoryDisplayName = locCat?.name || article.categoryName;
+  const categoryPath = localizePath(`/search/label/${encodeURIComponent(categoryBloggerLabel)}`, lang);
+  const categoryUrl = `${origin}${categoryPath}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
+
   const title = article.seoTitle || `${article.title} — TRENDVERSE`;
   const description = truncateWordBoundary(article.seoDescription || article.summary, 158);
   const wordCount = computeArticleWordCount(article);
@@ -384,16 +498,16 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
     .join('');
 
   const contextualLinksHtml = article.contextualLinks?.length
-    ? `<section><h2>Related Guides &amp; Tools on TRENDVERSE</h2><ul>${article.contextualLinks
+    ? `<section><h2>${escapeHtml(t.article.contextualLinksHeading)}</h2><ul>${article.contextualLinks
         .map(
           (l) =>
-            `<li><a href="${escapeHtml(resolveRoutePathForLink(l.route))}">${escapeHtml(l.label)}</a> — ${escapeHtml(l.description)}</li>`
+            `<li><a href="${escapeHtml(resolveRoutePathForLink(l.route, lang))}">${escapeHtml(l.label)}</a> — ${escapeHtml(l.description)}</li>`
         )
         .join('')}</ul></section>`
     : '';
 
   const sourcesHtml = article.sources.length
-    ? `<section><h2>Sources &amp; Primary References</h2><ul>${article.sources
+    ? `<section><h2>${escapeHtml(t.article.sourcesHeading)}</h2><ul>${article.sources
         .map(
           (s) =>
             `<li><a href="${escapeHtml(s.url)}" rel="noopener noreferrer">${escapeHtml(s.label)}</a> — ${escapeHtml(s.publisher)}</li>`
@@ -403,13 +517,20 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
 
   const peerArticles = EVERGREEN_ARTICLES.filter(
     (a) => a.id !== article.id && a.editorialStatus !== 'draft-pending-review'
-  ).slice(0, 3);
+  )
+    .slice(0, 3)
+    .map((a) => getLocalizedArticle(a, lang));
+
   const relatedNoscriptHtml = peerArticles.length
-    ? `<section><h2>More Explainers on TRENDVERSE</h2><ul>${peerArticles
-        .map(
-          (rel) =>
-            `<li><a href="/article/${encodeURIComponent(rel.slug)}">${escapeHtml(rel.title)}</a> (<a href="/search/label/${encodeURIComponent(rel.categoryName)}">${escapeHtml(rel.categoryName)}</a>)</li>`
-        )
+    ? `<section><h2>${escapeHtml(t.article.relatedHeading)}</h2><ul>${peerArticles
+        .map((rel) => {
+          const relCat = getLocalizedCategory(rel.category, lang);
+          const relCatPath = localizePath(
+            `/search/label/${encodeURIComponent(relCat?.bloggerLabel || rel.categoryName)}`,
+            lang
+          );
+          return `<li><a href="${localizePath(`/article/${encodeURIComponent(rel.slug)}`, lang)}">${escapeHtml(rel.title)}</a> (<a href="${relCatPath}">${escapeHtml(rel.categoryName)}</a>)</li>`;
+        })
         .join('')}</ul></section>`
     : '';
 
@@ -417,21 +538,23 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
   const authorType = article.authorId === 'vicky' ? 'Person' : 'Organization';
 
   return {
+    lang,
     title,
     description,
     canonicalUrl,
+    alternates: isDraft ? undefined : buildHreflangAlternates(origin, basePath),
     robots: isDraft ? 'noindex, follow' : 'index, follow, max-image-preview:large',
     ogType: 'article',
     imageUrl: resolvedImage,
     author: article.authorName || FOUNDER_BRAND_IDENTITY.founderName,
     publishedTime: article.publishedAt,
     modifiedTime: article.updatedAt,
-    articleSection: article.categoryName,
-    prerenderPath: `/article/${article.slug}`,
+    articleSection: categoryDisplayName,
+    prerenderPath: localizedPath,
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
-        ...buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+        ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
         {
           '@type': article.schemaType,
           '@id': `${canonicalUrl}#article`,
@@ -441,10 +564,10 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
           image: [resolvedImage],
           datePublished: article.publishedAt,
           dateModified: article.updatedAt,
-          inLanguage: 'en',
+          inLanguage: lang,
           isAccessibleForFree: true,
           wordCount,
-          articleSection: article.categoryName,
+          articleSection: categoryDisplayName,
           keywords: article.labels.join(', '),
           author:
             authorType === 'Person'
@@ -456,7 +579,7 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
               : {
                   '@type': 'Organization',
                   name: article.authorName,
-                  url: `${origin}/policy/about`,
+                  url: `${origin}${localizePath('/policy/about', lang)}`,
                 },
           ...(article.reviewedBy
             ? {
@@ -486,8 +609,8 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-            { '@type': 'ListItem', position: 2, name: article.categoryName, item: categoryUrl },
+            { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+            { '@type': 'ListItem', position: 2, name: categoryDisplayName, item: categoryUrl },
             { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
           ],
         },
@@ -496,74 +619,96 @@ function buildArticleSeo(article: Article, origin: string): RouteSeoData {
     noscriptHtml: `
       <main>
         <article>
-          <p><a href="/">Home</a> / <a href="/search/label/${encodeURIComponent(article.categoryName)}">${escapeHtml(article.categoryName)}</a></p>
+          <p><a href="${localizePath('/', lang)}">${escapeHtml(t.common.home)}</a> / <a href="${categoryPath}">${escapeHtml(categoryDisplayName)}</a></p>
           <h1>${escapeHtml(article.title)}</h1>
           <p>${escapeHtml(article.subtitle)}</p>
-          <p>By ${escapeHtml(article.authorName)} · Published ${escapeHtml(article.publishedAt)} · Updated ${escapeHtml(article.updatedAt)}</p>
+          <p>${escapeHtml(t.article.authorBy)} ${escapeHtml(article.authorName)} · ${escapeHtml(t.common.published)} ${escapeHtml(article.publishedAt)} · ${escapeHtml(t.common.updated)} ${escapeHtml(article.updatedAt)}</p>
           ${sectionsHtml}
           ${contextualLinksHtml}
           ${sourcesHtml}
           ${relatedNoscriptHtml}
         </article>
-        ${renderNoscriptFooterLinks()}
+        ${renderNoscriptFooterLinks(lang)}
       </main>
     `.trim(),
   };
 }
 
-function buildCategorySeo(category: CategoryInfo, origin: string, prerenderPath?: string): RouteSeoData {
-  const canonicalUrl = `${origin}/search/label/${encodeURIComponent(category.bloggerLabel)}`;
-  const title = `${category.name} — News, Analysis & Explainers | TRENDVERSE`;
-  const description = truncateWordBoundary(category.seoDescription, 158);
+function buildCategorySeo(
+  category: CategoryInfo,
+  origin: string,
+  lang: LanguageCode,
+  prerenderPathOverride?: string
+): RouteSeoData {
+  const t = getServerDictionary(lang);
+  const localizedCat = getLocalizedCategory(category.slug, lang) || category;
+  const basePath = `/search/label/${encodeURIComponent(category.bloggerLabel)}`;
+  const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
+
+  const title =
+    lang === 'en'
+      ? `${localizedCat.name} — News, Analysis & Explainers | TRENDVERSE`
+      : `${localizedCat.name} — ${t.common.brandName}`;
+  const description = truncateWordBoundary(localizedCat.seoDescription, 158);
   const matching = EVERGREEN_ARTICLES.filter(
     (a) => a.category === category.slug && a.editorialStatus !== 'draft-pending-review'
-  );
+  ).map((a) => getLocalizedArticle(a, lang));
 
   return {
+    lang,
     title,
     description,
     canonicalUrl,
+    alternates: buildHreflangAlternates(origin, basePath),
     robots: 'index, follow, max-image-preview:large',
     ogType: 'website',
     imageUrl: `${origin}/og-image.png`,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
-    prerenderPath: prerenderPath || `/search/label/${category.bloggerLabel}`,
+    prerenderPath: prerenderPathOverride || localizePath(`/search/label/${category.bloggerLabel}`, lang),
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
-        ...buildCoreNodes(origin, canonicalUrl, title, 'CollectionPage'),
+        ...buildCoreNodes(origin, canonicalUrl, title, lang, 'CollectionPage'),
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-            { '@type': 'ListItem', position: 2, name: category.name, item: canonicalUrl },
+            { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+            { '@type': 'ListItem', position: 2, name: localizedCat.name, item: canonicalUrl },
           ],
         },
       ],
     },
     noscriptHtml: `
       <main>
-        <h1>${escapeHtml(category.name)} — TRENDVERSE</h1>
-        <p>${escapeHtml(category.seoDescription)}</p>
+        <h1>${escapeHtml(localizedCat.name)} — TRENDVERSE</h1>
+        <p>${escapeHtml(localizedCat.seoDescription)}</p>
         <ul>
           ${matching
             .map(
               (a) =>
-                `<li><a href="/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a> — ${escapeHtml(a.summary)}</li>`
+                `<li><a href="${localizePath(`/article/${encodeURIComponent(a.slug)}`, lang)}">${escapeHtml(a.title)}</a> — ${escapeHtml(a.summary)}</li>`
             )
             .join('')}
         </ul>
-        ${renderNoscriptFooterLinks()}
+        ${renderNoscriptFooterLinks(lang)}
       </main>
     `.trim(),
   };
 }
 
-function buildNotFoundSeo(origin: string, pathname: string): RouteSeoData {
-  const title = 'Page Not Found — TRENDVERSE';
-  const description =
-    'The requested TRENDVERSE page could not be found. Browse our editorial desks, live international news feeds, careers portal, and free utilities.';
+export function buildNotFoundSeo(
+  origin: string,
+  pathname: string,
+  lang: LanguageCode = 'en'
+): RouteSeoData {
+  const t = getServerDictionary(lang);
+  const title = t.seoRoutes.notFoundTitle;
+  const description = t.seoRoutes.notFoundDescription;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
   return {
+    lang,
+    isNotFound: true,
     title,
     description,
     robots: 'noindex, follow',
@@ -573,9 +718,9 @@ function buildNotFoundSeo(origin: string, pathname: string): RouteSeoData {
     prerenderPath: pathname || '/404',
     jsonLd: {
       '@context': 'https://schema.org',
-      '@graph': buildCoreNodes(origin, `${origin}/`, title, 'WebPage'),
+      '@graph': buildCoreNodes(origin, homeUrl, title, lang, 'WebPage'),
     },
-    noscriptHtml: `<main><h1>Page Not Found</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+    noscriptHtml: `<main><h1>${escapeHtml(t.notFound.title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
   };
 }
 
@@ -585,17 +730,20 @@ export function resolveRouteSeo(
   env: Record<string, string | undefined> = process.env
 ): RouteSeoData {
   const origin = resolveSiteOrigin(env);
-  const pathname = (rawPathname || '/').replace(/\/+$/, '') || '/';
-  const parts = pathname.split('/').filter(Boolean);
+  const { lang, cleanPathname } = detectLanguageFromPath(rawPathname);
+  const t = getServerDictionary(lang);
+  const parts = cleanPathname.split('/').filter(Boolean);
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
   const hasSearchQuery =
     Boolean(rawSearch && rawSearch.length > 1) &&
     /(^\?|&)(q|query|s)=/i.test(rawSearch);
 
-  // Explicit search query URLs (?q=..., ?query=..., ?s=...) should remain noindex, follow
+  // Explicit search query URLs (?q=..., ?query=..., ?s=...) should remain noindex, follow with no hreflang
   if (hasSearchQuery || (parts[0] === 'search' && parts[1] !== 'label')) {
-    const homeSeo = resolveRouteSeo('/', '', env);
+    const homeSeo = resolveRouteSeo(localizePath('/', lang), '', env);
     return {
       ...homeSeo,
+      alternates: undefined,
       robots: 'noindex, follow',
     };
   }
@@ -605,9 +753,9 @@ export function resolveRouteSeo(
     if (parts[1]) {
       const slug = decodeURIComponent(parts[1]);
       const article = getArticleBySlug(slug, EVERGREEN_ARTICLES);
-      if (article) return buildArticleSeo(article, origin);
+      if (article) return buildArticleSeo(article, origin, lang);
     }
-    return buildNotFoundSeo(origin, pathname);
+    return buildNotFoundSeo(origin, rawPathname, lang);
   }
 
   // Category pages (/search/label/<Label> or /category/<slug>)
@@ -619,46 +767,63 @@ export function resolveRouteSeo(
         c.name.toLowerCase() === decoded ||
         c.slug === decoded
     );
-    if (cat) return buildCategorySeo(cat, origin, `/search/label/${parts.slice(2).join('/')}`);
-    return buildNotFoundSeo(origin, pathname);
+    if (cat) {
+      return buildCategorySeo(
+        cat,
+        origin,
+        lang,
+        localizePath(`/search/label/${parts.slice(2).join('/')}`, lang)
+      );
+    }
+    return buildNotFoundSeo(origin, rawPathname, lang);
   }
 
   if (parts[0] === 'category') {
     if (parts[1]) {
       const cat = getCategoryBySlug(decodeURIComponent(parts[1]).toLowerCase());
-      if (cat) return buildCategorySeo(cat, origin, `/category/${cat.slug}`);
+      if (cat) return buildCategorySeo(cat, origin, lang, localizePath(`/category/${cat.slug}`, lang));
     }
-    return buildNotFoundSeo(origin, pathname);
+    return buildNotFoundSeo(origin, rawPathname, lang);
   }
 
   // Tools pages (/tools and /tools/<id>)
   if (parts[0] === 'tools') {
-    const toolId = parts[1] || '';
-    const toolItem = TOOL_SEO_ITEMS.find((t) => t.id === toolId);
-    const canonicalUrl = toolItem ? `${origin}/tools/${toolItem.id}` : `${origin}/tools`;
-    const title = toolItem
-      ? toolItem.title
-      : 'Free Online Utilities & Calculators — TRENDVERSE';
-    const description = toolItem
-      ? toolItem.description
-      : 'Fast, browser-based utilities including Word Counter, Percentage Calculator, Age Calculator, Unit Converter, Text Case Converter, and Character Counter.';
+    const rawToolId = parts[1] || '';
+    const toolItem = TOOL_SEO_ITEMS.find((item) => item.id === rawToolId);
+    const validToolId = toolItem?.id;
+    const basePath = validToolId ? `/tools/${validToolId}` : '/tools';
+    const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+    const toolsHubUrl = `${origin}${localizePath('/tools', lang)}`;
+
+    const title = validToolId
+      ? t.seoRoutes.toolTitles[validToolId]
+      : t.seoRoutes.toolsHubTitle;
+    const description = validToolId
+      ? t.seoRoutes.toolDescriptions[validToolId]
+      : t.seoRoutes.toolsHubDescription;
+    const appLabel = validToolId
+      ? `TRENDVERSE ${t.tools.items[validToolId].name}`
+      : t.tools.title;
 
     return {
+      lang,
       title,
       description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, basePath),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.founderName,
-      prerenderPath: toolItem ? `/tools/${toolItem.id}` : '/tools',
+      prerenderPath: localizePath(basePath, lang),
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
-          ...buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+          ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
           {
             '@type': 'WebApplication',
-            name: toolItem ? `TRENDVERSE ${toolItem.label}` : 'TRENDVERSE Online Utilities',
+            name: appLabel,
             url: canonicalUrl,
+            inLanguage: lang,
             applicationCategory: 'UtilitiesApplication',
             operatingSystem: 'All',
             description,
@@ -668,10 +833,10 @@ export function resolveRouteSeo(
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-              { '@type': 'ListItem', position: 2, name: 'Free Online Tools', item: `${origin}/tools` },
-              ...(toolItem
-                ? [{ '@type': 'ListItem', position: 3, name: toolItem.label, item: canonicalUrl }]
+              { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+              { '@type': 'ListItem', position: 2, name: t.header.navTools, item: toolsHubUrl },
+              ...(validToolId
+                ? [{ '@type': 'ListItem', position: 3, name: t.tools.items[validToolId].name, item: canonicalUrl }]
                 : []),
             ],
           },
@@ -679,15 +844,15 @@ export function resolveRouteSeo(
       },
       noscriptHtml: `
         <main>
-          <h1>${escapeHtml(toolItem ? toolItem.label : 'TRENDVERSE Free Online Tools')}</h1>
+          <h1>${escapeHtml(validToolId ? t.tools.items[validToolId].name : t.tools.title)}</h1>
           <p>${escapeHtml(description)}</p>
           <ul>
-            ${TOOL_SEO_ITEMS.map(
-              (t) =>
-                `<li><a href="/tools/${t.id}">${escapeHtml(t.label)}</a>: ${escapeHtml(t.summary)}</li>`
-            ).join('')}
+            ${TOOL_SEO_ITEMS.map((item) => {
+              const locTool = t.tools.items[item.id];
+              return `<li><a href="${localizePath(`/tools/${item.id}`, lang)}">${escapeHtml(locTool.name)}</a>: ${escapeHtml(locTool.description)}</li>`;
+            }).join('')}
           </ul>
-          ${renderNoscriptFooterLinks()}
+          ${renderNoscriptFooterLinks(lang)}
         </main>
       `.trim(),
     };
@@ -697,7 +862,7 @@ export function resolveRouteSeo(
   if (parts[0] === 'policy' || parts[0] === 'p') {
     const rawId = (parts[1] || 'about').replace(/\.html$/i, '').toLowerCase();
     if (rawId === 'free-tools') {
-      return resolveRouteSeo('/tools', '', env);
+      return resolveRouteSeo(localizePath('/tools', lang), '', env);
     }
     const pageId: PolicyPageId =
       rawId === 'about-us'
@@ -711,34 +876,42 @@ export function resolveRouteSeo(
         : rawId in POLICY_PAGES
         ? (rawId as PolicyPageId)
         : 'about';
-    const page = POLICY_PAGES[pageId];
-    const canonicalUrl = `${origin}/policy/${pageId}`;
-    const title = page.seoTitle || `${page.title} — TRENDVERSE`;
-    const description = truncateWordBoundary(page.seoDescription || page.subtitle, 158);
+
+    const page = getLocalizedPolicyPage(pageId, lang);
+    const metaPage = t.policyMeta[pageId];
+    const basePath = `/policy/${pageId}`;
+    const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+    const title = metaPage?.seoTitle || page.seoTitle || `${page.title} — TRENDVERSE`;
+    const description = truncateWordBoundary(
+      metaPage?.seoDescription || page.seoDescription || page.subtitle,
+      158
+    );
     const schemaPageType =
       pageId === 'about' ? 'AboutPage' : pageId === 'contact' ? 'ContactPage' : 'WebPage';
 
     const contactNoscript =
       pageId === 'contact'
-        ? `<p>Official Email: <a href="mailto:${escapeHtml(FOUNDER_BRAND_IDENTITY.contactEmail)}">${escapeHtml(FOUNDER_BRAND_IDENTITY.contactEmail)}</a> · WhatsApp: <a href="${escapeHtml(FOUNDER_BRAND_IDENTITY.whatsappUrl)}" rel="noopener noreferrer">${escapeHtml(FOUNDER_BRAND_IDENTITY.whatsappDisplay)}</a></p>`
+        ? `<p>${escapeHtml(t.policy.emailCardTitle)}: <a href="mailto:${escapeHtml(FOUNDER_BRAND_IDENTITY.contactEmail)}">${escapeHtml(FOUNDER_BRAND_IDENTITY.contactEmail)}</a> · ${escapeHtml(t.policy.whatsappCardTitle)}: <a href="${escapeHtml(FOUNDER_BRAND_IDENTITY.whatsappUrl)}" rel="noopener noreferrer">${escapeHtml(FOUNDER_BRAND_IDENTITY.whatsappDisplay)}</a></p>`
         : '';
 
     return {
+      lang,
       title,
       description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, basePath),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.founderName,
-      prerenderPath: `/policy/${pageId}`,
+      prerenderPath: localizePath(basePath, lang),
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
-          ...buildCoreNodes(origin, canonicalUrl, title, schemaPageType),
+          ...buildCoreNodes(origin, canonicalUrl, title, lang, schemaPageType),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+              { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
               { '@type': 'ListItem', position: 2, name: page.title, item: canonicalUrl },
             ],
           },
@@ -757,7 +930,7 @@ export function resolveRouteSeo(
                   .join('')}</section>`
             )
             .join('')}
-          ${renderNoscriptFooterLinks()}
+          ${renderNoscriptFooterLinks(lang)}
         </main>
       `.trim(),
     };
@@ -767,52 +940,65 @@ export function resolveRouteSeo(
   if (parts[0] === 'careers') {
     const tabKey = parts[1] || 'overview';
     const cfg = CAREERS_TAB_SEO.find((c) => c.tab === tabKey) || CAREERS_TAB_SEO[0];
-    const canonicalUrl = `${origin}${cfg.path}`;
+    const localizedTabLabel = t.careers.tabs[cfg.tab] || cfg.label;
+    const title =
+      lang === 'en'
+        ? cfg.title
+        : cfg.tab === 'overview'
+        ? `${t.careers.portalTitle} — ${t.careers.portalBadge}`
+        : `${localizedTabLabel} — ${t.careers.portalTitle}`;
+    const description = lang === 'en' ? cfg.description : t.careers.portalSubtitle;
+    const canonicalUrl = `${origin}${localizePath(cfg.path, lang)}`;
+    const careersOverviewUrl = `${origin}${localizePath('/careers', lang)}`;
+
     const breadcrumbs = [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-      { '@type': 'ListItem', position: 2, name: 'Careers', item: `${origin}/careers` },
+      { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+      { '@type': 'ListItem', position: 2, name: t.header.navCareers, item: careersOverviewUrl },
       ...(cfg.tab !== 'overview'
-        ? [{ '@type': 'ListItem', position: 3, name: cfg.label, item: canonicalUrl }]
+        ? [{ '@type': 'ListItem', position: 3, name: localizedTabLabel, item: canonicalUrl }]
         : []),
     ];
 
     const graph: Record<string, unknown>[] = [
-      ...buildCoreNodes(origin, canonicalUrl, cfg.title, 'WebPage'),
+      ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
       { '@type': 'BreadcrumbList', itemListElement: breadcrumbs },
     ];
     if (cfg.tab === 'tools') {
       graph.push({
         '@type': 'WebApplication',
-        name: 'TRENDVERSE CAREERS Free Tools',
+        name: `${t.careers.portalTitle} — ${localizedTabLabel}`,
         url: canonicalUrl,
+        inLanguage: lang,
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'All',
-        description: cfg.description,
+        description,
         creator: { '@id': `${origin}/#founder-vicky` },
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       });
     }
 
     return {
-      title: cfg.title,
-      description: cfg.description,
+      lang,
+      title,
+      description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, cfg.path),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.founderName,
-      prerenderPath: cfg.path,
+      prerenderPath: localizePath(cfg.path, lang),
       jsonLd: { '@context': 'https://schema.org', '@graph': graph },
       noscriptHtml: `
         <main>
-          <h1>${escapeHtml(cfg.title)}</h1>
-          <p>${escapeHtml(cfg.summary)}</p>
+          <h1>${escapeHtml(title)}</h1>
+          <p>${escapeHtml(description)}</p>
           <ul>
-            ${CAREERS_TAB_SEO.map(
-              (t) =>
-                `<li><a href="${t.path}">${escapeHtml(t.label)}</a> — ${escapeHtml(t.description)}</li>`
-            ).join('')}
+            ${CAREERS_TAB_SEO.map((item) => {
+              const label = t.careers.tabs[item.tab] || item.label;
+              return `<li><a href="${localizePath(item.path, lang)}">${escapeHtml(label)}</a></li>`;
+            }).join('')}
           </ul>
-          ${renderNoscriptFooterLinks()}
+          ${renderNoscriptFooterLinks(lang)}
         </main>
       `.trim(),
     };
@@ -820,217 +1006,227 @@ export function resolveRouteSeo(
 
   // Standalone public editorial apps
   if (parts[0] === 'briefing') {
-    const canonicalUrl = `${origin}/briefing`;
-    const title = 'Your World in 60 Seconds — Daily Briefing & Audio | TRENDVERSE';
-    const description =
-      'Concise daily global news briefing grounded in verified international feeds with source links, timestamps, and browser audio playback.';
+    const basePath = '/briefing';
+    const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+    const title = t.seoRoutes.briefingTitle;
+    const description = t.seoRoutes.briefingDescription;
     return {
+      lang,
       title,
       description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, basePath),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.publisherName,
-      prerenderPath: '/briefing',
+      prerenderPath: localizePath(basePath, lang),
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
-          ...buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+          ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-              { '@type': 'ListItem', position: 2, name: 'Your World in 60 Seconds', item: canonicalUrl },
+              { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+              { '@type': 'ListItem', position: 2, name: t.briefing.title, item: canonicalUrl },
             ],
           },
         ],
       },
-      noscriptHtml: `<main><h1>Your World in 60 Seconds</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+      noscriptHtml: `<main><h1>${escapeHtml(t.briefing.title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
     };
   }
 
   if (parts[0] === 'trend-battle') {
-    const canonicalUrl = `${origin}/trend-battle`;
-    const title = 'Trend Battle — Compare Global Topic Interest | TRENDVERSE';
-    const description =
-      'Compare relative search and reader interest between two topics across global regions, timelines, and related queries.';
+    const basePath = '/trend-battle';
+    const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+    const title = t.seoRoutes.trendBattleTitle;
+    const description = t.seoRoutes.trendBattleDescription;
     return {
+      lang,
       title,
       description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, basePath),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.publisherName,
-      prerenderPath: '/trend-battle',
+      prerenderPath: localizePath(basePath, lang),
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
-          ...buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+          ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-              { '@type': 'ListItem', position: 2, name: 'Trend Battle', item: canonicalUrl },
+              { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+              { '@type': 'ListItem', position: 2, name: t.trendBattle.title, item: canonicalUrl },
             ],
           },
         ],
       },
-      noscriptHtml: `<main><h1>Trend Battle</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+      noscriptHtml: `<main><h1>${escapeHtml(t.trendBattle.title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
     };
   }
 
   if (parts[0] === 'ai-center') {
-    const canonicalUrl = `${origin}/ai-center`;
-    const title = 'AI Intelligence Center — Models, Tools & News | TRENDVERSE';
-    const description =
-      'Live official AI research news, verified AI tools directory across seven categories, model references, and technical explainers.';
+    const basePath = '/ai-center';
+    const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+    const title = t.seoRoutes.aiCenterTitle;
+    const description = t.seoRoutes.aiCenterDescription;
     return {
+      lang,
       title,
       description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, basePath),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.publisherName,
-      prerenderPath: '/ai-center',
+      prerenderPath: localizePath(basePath, lang),
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
-          ...buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+          ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-              { '@type': 'ListItem', position: 2, name: 'AI Intelligence Center', item: canonicalUrl },
+              { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+              { '@type': 'ListItem', position: 2, name: t.aiCenter.title, item: canonicalUrl },
             ],
           },
         ],
       },
-      noscriptHtml: `<main><h1>AI Intelligence Center</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+      noscriptHtml: `<main><h1>${escapeHtml(t.aiCenter.title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
     };
   }
 
   if (parts[0] === 'news-center') {
-    const canonicalUrl = `${origin}/news-center`;
-    const title = 'Live Global News Center & Trend Radar — TRENDVERSE';
-    const description =
-      'Real-time headlines from reputable international RSS feeds, live Google Trends radar, world clock, and global news coverage map.';
+    const basePath = '/news-center';
+    const canonicalUrl = `${origin}${localizePath(basePath, lang)}`;
+    const title = t.seoRoutes.newsCenterTitle;
+    const description = t.seoRoutes.newsCenterDescription;
     return {
+      lang,
       title,
       description,
       canonicalUrl,
+      alternates: buildHreflangAlternates(origin, basePath),
       robots: 'index, follow, max-image-preview:large',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.publisherName,
-      prerenderPath: '/news-center',
+      prerenderPath: localizePath(basePath, lang),
       jsonLd: {
         '@context': 'https://schema.org',
         '@graph': [
-          ...buildCoreNodes(origin, canonicalUrl, title, 'CollectionPage'),
+          ...buildCoreNodes(origin, canonicalUrl, title, lang, 'CollectionPage'),
           {
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-              { '@type': 'ListItem', position: 2, name: 'Live Global News Center', item: canonicalUrl },
+              { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+              { '@type': 'ListItem', position: 2, name: t.newsCenter.title, item: canonicalUrl },
             ],
           },
         ],
       },
-      noscriptHtml: `<main><h1>Live Global News Center</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+      noscriptHtml: `<main><h1>${escapeHtml(t.newsCenter.title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
     };
   }
 
-  // Non-indexed personal / internal admin routes
+  // Non-indexed personal / internal admin routes (no hreflang, robots: noindex)
   if (parts[0] === 'whats-new') {
-    const canonicalUrl = `${origin}/whats-new`;
-    const title = "What's New Since Your Last Visit — Reader Digest | TRENDVERSE";
-    const description =
-      'Catch up on newly published dispatches, rising topics, saved articles, and reading history stored locally in your browser.';
+    const canonicalUrl = `${origin}${localizePath('/whats-new', lang)}`;
+    const title = t.seoRoutes.whatsNewTitle;
+    const description = t.seoRoutes.whatsNewDescription;
     return {
+      lang,
       title,
       description,
       canonicalUrl,
       robots: 'noindex, follow',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.publisherName,
-      prerenderPath: '/whats-new',
+      prerenderPath: localizePath('/whats-new', lang),
       jsonLd: {
         '@context': 'https://schema.org',
-        '@graph': buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+        '@graph': buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
       },
-      noscriptHtml: `<main><h1>What's New Since Your Last Visit</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+      noscriptHtml: `<main><h1>${escapeHtml(t.whatsNew.title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
     };
   }
 
   if (parts[0] === 'blogger-theme') {
-    const canonicalUrl = `${origin}/blogger-theme`;
-    const title = 'Blogger XML Theme, Draft Queue & Documentation — TRENDVERSE';
-    const description =
-      'Internal Blogger XML theme documentation, feed connector, editorial draft queue, and integration readiness overview.';
+    const canonicalUrl = `${origin}${localizePath('/blogger-theme', lang)}`;
+    const title = t.seoRoutes.bloggerHubTitle;
+    const description = t.seoRoutes.bloggerHubDescription;
     return {
+      lang,
       title,
       description,
       canonicalUrl,
       robots: 'noindex, follow',
       ogType: 'website',
       author: FOUNDER_BRAND_IDENTITY.founderName,
-      prerenderPath: '/blogger-theme',
+      prerenderPath: localizePath('/blogger-theme', lang),
       jsonLd: {
         '@context': 'https://schema.org',
-        '@graph': buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+        '@graph': buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
       },
-      noscriptHtml: `<main><h1>Blogger Theme &amp; Architecture Documentation</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks()}</main>`,
+      noscriptHtml: `<main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p>${renderNoscriptFooterLinks(lang)}</main>`,
     };
   }
 
-  // Explicitly serve Homepage ("/") only for "/" root path; unknown paths receive noindex, follow
-  if (pathname !== '/') {
-    return buildNotFoundSeo(origin, pathname);
+  // Unknown subpaths receive 404 / noindex, follow
+  if (cleanPathname !== '/') {
+    return buildNotFoundSeo(origin, rawPathname, lang);
   }
 
-  const canonicalUrl = `${origin}/`;
-  const title = "TRENDVERSE — Discover What's Next | International Media & Tools";
-  const description =
-    'TRENDVERSE delivers technology explainers, world affairs, finance education, science insights, career tools, and free utilities for global readers.';
+  // Homepage ("/", "/hi", "/mr")
+  const canonicalUrl = homeUrl;
+  const title = t.seoRoutes.homeTitle;
+  const description = t.seoRoutes.homeDescription;
 
   const featuredArticlesHtml = EVERGREEN_ARTICLES.filter(
     (a) => a.editorialStatus !== 'draft-pending-review'
   )
-    .map(
-      (a) =>
-        `<li><a href="/article/${encodeURIComponent(a.slug)}">${escapeHtml(a.title)}</a> (${escapeHtml(a.categoryName)}) — ${escapeHtml(a.summary)}</li>`
-    )
+    .map((baseArt) => {
+      const a = getLocalizedArticle(baseArt, lang);
+      return `<li><a href="${localizePath(`/article/${encodeURIComponent(a.slug)}`, lang)}">${escapeHtml(a.title)}</a> (${escapeHtml(a.categoryName)}) — ${escapeHtml(a.summary)}</li>`;
+    })
     .join('');
 
   return {
+    lang,
     title,
     description,
     canonicalUrl,
+    alternates: buildHreflangAlternates(origin, '/'),
     robots: 'index, follow, max-image-preview:large',
     ogType: 'website',
     imageUrl: `${origin}/og-image.png`,
     author: `${FOUNDER_BRAND_IDENTITY.founderName} — Founder & Developer, TRENDVERSE`,
-    prerenderPath: '/',
+    prerenderPath: localizePath('/', lang),
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
-        ...buildCoreNodes(origin, canonicalUrl, title, 'WebPage'),
+        ...buildCoreNodes(origin, canonicalUrl, title, lang, 'WebPage'),
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: canonicalUrl },
+            { '@type': 'ListItem', position: 1, name: t.common.home, item: canonicalUrl },
           ],
         },
       ],
     },
     noscriptHtml: `
       <main>
-        <h1>TRENDVERSE — Discover What's Next</h1>
+        <h1>${escapeHtml(t.common.brandName)} — ${escapeHtml(t.common.tagline)}</h1>
         <p>${escapeHtml(description)}</p>
         <section>
-          <h2>Featured Evergreen Editorial Explainers</h2>
+          <h2>${escapeHtml(t.home.deskSectionsHeading)}</h2>
           <ul>${featuredArticlesHtml}</ul>
         </section>
-        ${renderNoscriptFooterLinks()}
+        ${renderNoscriptFooterLinks(lang)}
       </main>
     `.trim(),
   };
@@ -1041,79 +1237,93 @@ export function getIndexableSitemapEntries(
 ): SitemapEntry[] {
   const origin = resolveSiteOrigin(env);
   const todayIso = new Date().toISOString().slice(0, 10);
-  const staticReleaseIso = '2026-11-25';
+  const staticReleaseIso = '2026-12-05';
 
-  const entries: SitemapEntry[] = [
-    { loc: `${origin}/`, lastmod: todayIso, changefreq: 'daily', priority: '1.0' },
-    { loc: `${origin}/news-center`, lastmod: todayIso, changefreq: 'hourly', priority: '0.9' },
-    { loc: `${origin}/briefing`, lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
-    { loc: `${origin}/ai-center`, lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
-    { loc: `${origin}/trend-battle`, lastmod: todayIso, changefreq: 'daily', priority: '0.8' },
+  const baseItems: Array<{
+    basePath: string;
+    lastmod: string;
+    changefreq: 'hourly' | 'daily' | 'weekly' | 'monthly';
+    priority: string;
+  }> = [
+    { basePath: '/', lastmod: todayIso, changefreq: 'daily', priority: '1.0' },
+    { basePath: '/news-center', lastmod: todayIso, changefreq: 'hourly', priority: '0.9' },
+    { basePath: '/briefing', lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
+    { basePath: '/ai-center', lastmod: todayIso, changefreq: 'daily', priority: '0.9' },
+    { basePath: '/trend-battle', lastmod: todayIso, changefreq: 'daily', priority: '0.8' },
   ];
 
-  // Careers portal & sub-tabs
   for (const c of CAREERS_TAB_SEO) {
     const isLiveFeedTab = c.tab === 'overview' || c.tab === 'jobs' || c.tab === 'scholarships';
-    entries.push({
-      loc: `${origin}${c.path}`,
+    baseItems.push({
+      basePath: c.path,
       lastmod: isLiveFeedTab ? todayIso : staticReleaseIso,
       changefreq: c.tab === 'overview' || c.tab === 'jobs' ? 'daily' : 'weekly',
       priority: c.tab === 'overview' ? '0.9' : '0.8',
     });
   }
 
-  // Tools hub & individual utilities
-  entries.push({
-    loc: `${origin}/tools`,
+  baseItems.push({
+    basePath: '/tools',
     lastmod: staticReleaseIso,
     changefreq: 'monthly',
     priority: '0.8',
   });
   for (const tool of TOOL_SEO_ITEMS) {
-    entries.push({
-      loc: `${origin}/tools/${tool.id}`,
+    baseItems.push({
+      basePath: `/tools/${tool.id}`,
       lastmod: staticReleaseIso,
       changefreq: 'monthly',
       priority: '0.7',
     });
   }
 
-  // Editorial categories (canonical Blogger label routes)
   for (const cat of EDITORIAL_CATEGORIES) {
-    entries.push({
-      loc: `${origin}/search/label/${encodeURIComponent(cat.bloggerLabel)}`,
-      lastmod: '2026-11-24',
+    baseItems.push({
+      basePath: `/search/label/${encodeURIComponent(cat.bloggerLabel)}`,
+      lastmod: '2026-12-05',
       changefreq: 'weekly',
       priority: '0.8',
     });
   }
 
-  // Evergreen human-reviewed articles (unpublished drafts excluded from sitemap)
   for (const article of EVERGREEN_ARTICLES) {
     if (article.editorialStatus === 'draft-pending-review') continue;
-    entries.push({
-      loc: `${origin}/article/${encodeURIComponent(article.slug)}`,
+    baseItems.push({
+      basePath: `/article/${encodeURIComponent(article.slug)}`,
       lastmod: article.updatedAt || article.publishedAt || staticReleaseIso,
       changefreq: 'monthly',
       priority: article.featured ? '0.9' : '0.8',
     });
   }
 
-  // Institutional & policy pages
   for (const pageId of Object.keys(POLICY_PAGES) as PolicyPageId[]) {
-    entries.push({
-      loc: `${origin}/policy/${pageId}`,
-      lastmod: pageId === 'privacy-policy' ? '2026-11-25' : '2026-11-24',
+    baseItems.push({
+      basePath: `/policy/${pageId}`,
+      lastmod: '2026-12-05',
       changefreq: 'monthly',
       priority: '0.5',
     });
+  }
+
+  const entries: SitemapEntry[] = [];
+  for (const item of baseItems) {
+    const alternates = buildHreflangAlternates(origin, item.basePath);
+    for (const lang of SUPPORTED_LANGUAGES) {
+      entries.push({
+        loc: `${origin}${localizePath(item.basePath, lang)}`,
+        lastmod: item.lastmod,
+        changefreq: item.changefreq,
+        priority: item.priority,
+        alternates,
+      });
+    }
   }
 
   return entries;
 }
 
 export function getAllPrerenderPaths(): string[] {
-  const paths = new Set<string>([
+  const basePaths = new Set<string>([
     '/',
     '/briefing',
     '/trend-battle',
@@ -1124,20 +1334,26 @@ export function getAllPrerenderPaths(): string[] {
     '/blogger-theme',
   ]);
 
-  for (const c of CAREERS_TAB_SEO) paths.add(c.path);
-  for (const t of TOOL_SEO_ITEMS) paths.add(`/tools/${t.id}`);
+  for (const c of CAREERS_TAB_SEO) basePaths.add(c.path);
+  for (const t of TOOL_SEO_ITEMS) basePaths.add(`/tools/${t.id}`);
   for (const cat of EDITORIAL_CATEGORIES) {
-    paths.add(`/search/label/${encodeURIComponent(cat.bloggerLabel)}`);
-    paths.add(`/category/${cat.slug}`);
+    basePaths.add(`/search/label/${encodeURIComponent(cat.bloggerLabel)}`);
+    basePaths.add(`/category/${cat.slug}`);
   }
   for (const art of EVERGREEN_ARTICLES) {
-    paths.add(`/article/${art.slug}`);
+    basePaths.add(`/article/${art.slug}`);
   }
   for (const pageId of Object.keys(POLICY_PAGES) as PolicyPageId[]) {
-    paths.add(`/policy/${pageId}`);
+    basePaths.add(`/policy/${pageId}`);
   }
 
-  return Array.from(paths);
+  const allPaths: string[] = [];
+  for (const bp of basePaths) {
+    for (const lang of SUPPORTED_LANGUAGES) {
+      allPaths.push(localizePath(bp, lang));
+    }
+  }
+  return allPaths;
 }
 
 export function generateSitemapXml(
@@ -1145,18 +1361,27 @@ export function generateSitemapXml(
 ): string {
   const entries = getIndexableSitemapEntries(env);
   const urlNodes = entries
-    .map(
-      (item) => `  <url>
+    .map((item) => {
+      const altNodes = item.alternates
+        ? item.alternates
+            .map(
+              (alt) =>
+                `    <xhtml:link rel="alternate" hreflang="${alt.hreflang}" href="${escapeXml(alt.href)}" />`
+            )
+            .join('\n')
+        : '';
+      return `  <url>
     <loc>${escapeXml(item.loc)}</loc>
     <lastmod>${escapeXml(item.lastmod)}</lastmod>
     <changefreq>${item.changefreq}</changefreq>
-    <priority>${item.priority}</priority>
-  </url>`
-    )
+    <priority>${item.priority}</priority>${altNodes ? `\n${altNodes}` : ''}
+  </url>`;
+    })
     .join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urlNodes}
 </urlset>
 `;
@@ -1172,6 +1397,8 @@ export function generateRobotsTxt(
 User-agent: *
 Allow: /
 Allow: /search/label/
+Allow: /hi/
+Allow: /mr/
 Disallow: /api/
 Disallow: /*?q=
 Disallow: /*?query=
@@ -1201,10 +1428,11 @@ export function injectSeoIntoHtml(
   templateHtml: string,
   pathname: string,
   search = '',
-  env: Record<string, string | undefined> = process.env
+  env: Record<string, string | undefined> = process.env,
+  preResolvedSeo?: RouteSeoData
 ): string {
   const origin = resolveSiteOrigin(env);
-  const seo = resolveRouteSeo(pathname, search, env);
+  const seo = preResolvedSeo ?? resolveRouteSeo(pathname, search, env);
   const gscToken = (env.VITE_GSC_VERIFICATION || env.GSC_VERIFICATION || '').trim();
   const bingToken = (env.VITE_BING_VERIFICATION || env.BING_VERIFICATION || '').trim();
   const hasStaticGscTag = /<meta\s+[^>]*name=["']google-site-verification["']/i.test(templateHtml);
@@ -1237,6 +1465,26 @@ export function injectSeoIntoHtml(
           .join('\n')
       : '';
 
+  const hreflangTags = seo.alternates?.length
+    ? '\n' +
+      seo.alternates
+        .map(
+          (alt) =>
+            `    <link rel="alternate" hreflang="${alt.hreflang}" href="${escapeHtml(alt.href)}" />`
+        )
+        .join('\n')
+    : '';
+
+  const ogLocaleAlternateTags = seo.alternates?.length
+    ? '\n' +
+      SUPPORTED_LANGUAGES.filter((l) => l !== seo.lang)
+        .map(
+          (other) =>
+            `    <meta property="og:locale:alternate" content="${LANGUAGE_META[other].ogLocale}" />`
+        )
+        .join('\n')
+    : '';
+
   const ogImageUrl = seo.imageUrl || `${origin}/og-image.png`;
   const ogUrl = seo.canonicalUrl || `${origin}${pathname === '/' ? '/' : pathname}`;
 
@@ -1246,13 +1494,13 @@ export function injectSeoIntoHtml(
     <meta name="robots" content="${escapeHtml(seo.robots)}" />
     <meta name="author" content="${escapeHtml(seo.author)}" />${
       seo.canonicalUrl ? `\n    <link rel="canonical" href="${escapeHtml(seo.canonicalUrl)}" />` : ''
-    }
+    }${hreflangTags}
     <meta property="og:type" content="${seo.ogType}" />
     <meta property="og:site_name" content="TRENDVERSE" />
     <meta property="og:title" content="${escapeHtml(seo.title)}" />
     <meta property="og:description" content="${escapeHtml(seo.description)}" />
     <meta property="og:url" content="${escapeHtml(ogUrl)}" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content="${LANGUAGE_META[seo.lang].ogLocale}" />${ogLocaleAlternateTags}
     <meta property="og:image" content="${escapeHtml(ogImageUrl)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(seo.title)}" />
@@ -1265,7 +1513,13 @@ ${articleMetaTags}${verificationTags ? `\n${verificationTags}` : ''}
 
   let html = templateHtml;
 
-  // Replace existing head SEO block between markers if present, else replace <title>..canonical/og/twitter/base schema cleanly
+  // Set <html lang="..."> per resolved language
+  html = html.replace(
+    /<html\b([^>]*?)\blang=(["'])[^"']*\2/i,
+    `<html$1lang="${LANGUAGE_META[seo.lang].htmlLang}"`
+  );
+
+  // Replace existing head SEO block between markers if present, else replace <title>
   if (html.includes('<!-- SEO_HEAD_START -->') && html.includes('<!-- SEO_HEAD_END -->')) {
     html = html.replace(
       /<!-- SEO_HEAD_START -->[\s\S]*?<!-- SEO_HEAD_END -->/,

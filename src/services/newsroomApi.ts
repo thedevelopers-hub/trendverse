@@ -97,6 +97,7 @@ export async function requestDailyBriefing(options?: {
   country?: string;
   category?: string;
   count?: number;
+  language?: 'en' | 'hi' | 'mr';
   signal?: AbortSignal;
 }): Promise<DailyBriefingResponse> {
   const { data } = await fetchJsonApi<DailyBriefingResponse>('/api/briefing', {
@@ -110,6 +111,7 @@ export async function requestDailyBriefing(options?: {
       country: options?.country || 'All Countries',
       category: options?.category || 'All Categories',
       count: options?.count ?? 7,
+      language: options?.language || 'en',
     }),
   });
   return data;

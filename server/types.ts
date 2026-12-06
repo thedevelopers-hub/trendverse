@@ -104,6 +104,7 @@ export interface BriefingStoryDigest {
 
 export interface DailyBriefingResponse {
   id: string;
+  language?: 'en' | 'hi' | 'mr';
   aiAvailable: boolean;
   fallbackMode?: boolean;
   label: string;

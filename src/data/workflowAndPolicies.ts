@@ -168,7 +168,7 @@ export const POLICY_PAGES: Record<PolicyPageId, PolicyContent> = {
       {
         heading: '1. Scope & Data Controller Contact',
         body: [
-          'TRENDVERSE (https://trendverse-ten.vercel.app/) is an independent publication operated by Vicky. For privacy questions or requests regarding direct email or WhatsApp correspondence, contact ui.vicky2002@gmail.com or message +91 63876 61594 on WhatsApp.',
+          'TRENDVERSE (https://globaletrends.vercel.app/) is an independent publication operated by Vicky. For privacy questions or requests regarding direct email or WhatsApp correspondence, contact ui.vicky2002@gmail.com or message +91 63876 61594 on WhatsApp.',
         ],
       },
       {
@@ -223,7 +223,7 @@ export const POLICY_PAGES: Record<PolicyPageId, PolicyContent> = {
       {
         heading: '1. Acceptable Website Use',
         body: [
-          'By accessing or reading TRENDVERSE (https://trendverse-ten.vercel.app/), you agree to use the site only for lawful personal, academic, or professional informational purposes.',
+          'By accessing or reading TRENDVERSE (https://globaletrends.vercel.app/), you agree to use the site only for lawful personal, academic, or professional informational purposes.',
           'You agree not to disrupt server infrastructure, attempt unauthorized access, bypass rate limits, run abusive automated scraping, or impersonate TRENDVERSE or its editorial team.',
         ],
       },

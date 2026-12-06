@@ -1,5 +1,6 @@
 import type { ApiRequest, ApiResponse } from '../server/apiHandlers.js';
 import {
+  DEFAULT_PRODUCTION_ORIGIN,
   generateAdsTxt,
   generateRobotsTxt,
   generateSitemapXml,
@@ -20,7 +21,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   } else if (Array.isArray(rawFile) && typeof rawFile[0] === 'string') {
     file = rawFile[0].toLowerCase();
   } else if (req.url) {
-    const parsed = new URL(req.url, 'https://trendverse-ten.vercel.app');
+    const parsed = new URL(req.url, DEFAULT_PRODUCTION_ORIGIN);
     file = (parsed.searchParams.get('file') || 'sitemap').toLowerCase();
   }
 

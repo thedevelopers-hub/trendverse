@@ -24,7 +24,23 @@ import {
   fetchLiveNewsFeed,
   requestDailyBriefing,
 } from './services/newsroomApi';
-import { routeToUrl } from './utils/routes';
+import {
+  detectLanguageFromPath,
+  routeToUrl,
+  savePreferredLanguage,
+} from './utils/routes';
+import {
+  ensureDictionaryLoaded,
+  getLoadedDictionary,
+  I18nProvider,
+  LANGUAGE_META,
+  LanguageCode,
+  pickLang,
+} from './i18n/index';
+import {
+  ensureLocaleContentLoaded,
+  getLocalizedArticles,
+} from './data/localizedContent';
 import {
   applySeoForAICenter,
   applySeoForArticle,
@@ -152,90 +168,106 @@ function resolvePolicyPageId(segment?: string): PolicyPageId {
   return 'about';
 }
 
-function parseCurrentRoute(): AppRoute {
-  const pathname = window.location.pathname.replace(/\/+$/, '') || '/';
-  const parts = pathname.split('/').filter(Boolean);
+function parseCurrentRoute(): { route: AppRoute; lang: LanguageCode } {
+  const rawPathname = window.location.pathname.replace(/\/+$/, '') || '/';
+  const { lang, cleanPathname } = detectLanguageFromPath(rawPathname);
+  const parts = cleanPathname.split('/').filter(Boolean);
 
-  // 1. Strict Root Path Check: "/" always resolves to complete TRENDVERSE homepage
-  // unless an explicit legacy hash route (#article/..., #category/..., etc.) is provided.
-  if (pathname !== '/') {
+  // 1. Path-based routing (/..., /hi/..., /mr/...)
+  if (cleanPathname !== '/') {
     if (parts[0] === 'careers') {
       const tab = parseCareersTab(parts[1]);
       return {
-        view: 'careers',
-        tab,
-        toolId: parts[2] as CareerToolId | undefined,
+        lang,
+        route: {
+          view: 'careers',
+          tab,
+          toolId: parts[2] as CareerToolId | undefined,
+        },
       };
     }
 
     if (parts[0] === 'search' && parts[1] === 'label' && parts[2]) {
-      return resolveLabelRoute(parts.slice(2).join('/'));
+      return { lang, route: resolveLabelRoute(parts.slice(2).join('/')) };
     }
 
     if (parts[0] === 'category' && parts[1]) {
       const cat = getCategoryBySlug(decodeURIComponent(parts[1]).toLowerCase());
-      return cat ? { view: 'category', slug: cat.slug } : { view: 'not-found', attemptedPath: pathname };
+      return {
+        lang,
+        route: cat
+          ? { view: 'category', slug: cat.slug }
+          : { view: 'not-found', attemptedPath: rawPathname },
+      };
     }
 
     if (parts[0] === 'article') {
-      if (parts[1]) return { view: 'article', slug: decodeURIComponent(parts[1]) };
-      return { view: 'not-found', attemptedPath: pathname };
+      if (parts[1]) return { lang, route: { view: 'article', slug: decodeURIComponent(parts[1]) } };
+      return { lang, route: { view: 'not-found', attemptedPath: rawPathname } };
     }
 
     if (parts[0] === 'tools') {
-      return { view: 'tools', toolId: (parts[1] as ToolId) || 'word-counter' };
+      return { lang, route: { view: 'tools', toolId: (parts[1] as ToolId) || 'word-counter' } };
     }
 
     if (parts[0] === 'policy' || parts[0] === 'p') {
       if (parts[1]?.replace(/\.html$/i, '').toLowerCase() === 'free-tools') {
-        return { view: 'tools', toolId: 'word-counter' };
+        return { lang, route: { view: 'tools', toolId: 'word-counter' } };
       }
-      return { view: 'policy', pageId: resolvePolicyPageId(parts[1]) };
+      return { lang, route: { view: 'policy', pageId: resolvePolicyPageId(parts[1]) } };
     }
 
-    if (parts[0] === 'briefing') return { view: 'briefing' };
-    if (parts[0] === 'trend-battle') return { view: 'trend-battle' };
-    if (parts[0] === 'whats-new') return { view: 'whats-new' };
-    if (parts[0] === 'ai-center') return { view: 'ai-center' };
-    if (parts[0] === 'news-center') return { view: 'news-center' };
-    if (parts[0] === 'blogger-theme') return { view: 'blogger-hub' };
+    if (parts[0] === 'briefing') return { lang, route: { view: 'briefing' } };
+    if (parts[0] === 'trend-battle') return { lang, route: { view: 'trend-battle' } };
+    if (parts[0] === 'whats-new') return { lang, route: { view: 'whats-new' } };
+    if (parts[0] === 'ai-center') return { lang, route: { view: 'ai-center' } };
+    if (parts[0] === 'news-center') return { lang, route: { view: 'news-center' } };
+    if (parts[0] === 'blogger-theme') return { lang, route: { view: 'blogger-hub' } };
 
-    return { view: 'not-found', attemptedPath: pathname };
+    return { lang, route: { view: 'not-found', attemptedPath: rawPathname } };
   }
 
   // 2. Legacy Hash Route Support (never falls back to any category on empty/unknown hash)
   const hash = window.location.hash.replace(/^#/, '');
-  if (!hash) return { view: 'home' };
+  if (!hash) return { lang, route: { view: 'home' } };
   const [segment, param, subParam] = hash.split('/');
   if (segment === 'careers') {
     return {
-      view: 'careers',
-      tab: parseCareersTab(param),
-      toolId: subParam as CareerToolId | undefined,
+      lang,
+      route: {
+        view: 'careers',
+        tab: parseCareersTab(param),
+        toolId: subParam as CareerToolId | undefined,
+      },
     };
   }
-  if (segment === 'article' && param) return { view: 'article', slug: decodeURIComponent(param) };
+  if (segment === 'article' && param) {
+    return { lang, route: { view: 'article', slug: decodeURIComponent(param) } };
+  }
   if (segment === 'category' && param) {
     const cat = getCategoryBySlug(decodeURIComponent(param).toLowerCase());
-    return cat ? { view: 'category', slug: cat.slug } : { view: 'home' };
+    return { lang, route: cat ? { view: 'category', slug: cat.slug } : { view: 'home' } };
   }
   if (segment === 'tools') {
-    return { view: 'tools', toolId: (param as ToolId) || 'word-counter' };
+    return { lang, route: { view: 'tools', toolId: (param as ToolId) || 'word-counter' } };
   }
-  if (segment === 'ai-center') return { view: 'ai-center' };
-  if (segment === 'news-center') return { view: 'news-center' };
-  if (segment === 'briefing') return { view: 'briefing' };
-  if (segment === 'trend-battle') return { view: 'trend-battle' };
-  if (segment === 'whats-new') return { view: 'whats-new' };
-  if (segment === 'blogger-theme') return { view: 'blogger-hub' };
+  if (segment === 'ai-center') return { lang, route: { view: 'ai-center' } };
+  if (segment === 'news-center') return { lang, route: { view: 'news-center' } };
+  if (segment === 'briefing') return { lang, route: { view: 'briefing' } };
+  if (segment === 'trend-battle') return { lang, route: { view: 'trend-battle' } };
+  if (segment === 'whats-new') return { lang, route: { view: 'whats-new' } };
+  if (segment === 'blogger-theme') return { lang, route: { view: 'blogger-hub' } };
   if (segment === 'policy' && param) {
-    return { view: 'policy', pageId: resolvePolicyPageId(param) };
+    return { lang, route: { view: 'policy', pageId: resolvePolicyPageId(param) } };
   }
-  return { view: 'home' };
+  return { lang, route: { view: 'home' } };
 }
 
 export default function App() {
-  const [route, setRoute] = useState<AppRoute>(() => parseCurrentRoute());
+  const [initialParsed] = useState(() => parseCurrentRoute());
+  const [lang, setLang] = useState<LanguageCode>(initialParsed.lang);
+  const [route, setRoute] = useState<AppRoute>(initialParsed.route);
+  const [localeVersion, setLocaleVersion] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [useUtc, setUseUtc] = useState(false);
 
@@ -300,18 +332,75 @@ export default function App() {
     }
   });
 
-  const navigate = useCallback((nextRoute: AppRoute) => {
-    setRoute(nextRoute);
-    const nextUrl = routeToUrl(nextRoute);
-    const currentUrl = `${window.location.pathname}${window.location.hash}`;
-    if (currentUrl !== nextUrl) {
-      window.history.pushState(null, '', nextUrl);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
+  useEffect(() => {
+    document.documentElement.lang = LANGUAGE_META[lang].htmlLang;
+    if (lang === 'en') return;
+    let active = true;
+    void Promise.all([
+      ensureDictionaryLoaded(lang),
+      ensureLocaleContentLoaded(lang),
+    ]).then(() => {
+      if (active) setLocaleVersion((v) => v + 1);
+    });
+    return () => {
+      active = false;
+    };
+  }, [lang]);
+
+  const navigate = useCallback(
+    (nextRoute: AppRoute) => {
+      setRoute(nextRoute);
+      const nextUrl = routeToUrl(nextRoute, lang);
+      const currentUrl = `${window.location.pathname}${window.location.hash}`;
+      if (currentUrl !== nextUrl) {
+        window.history.pushState(null, '', nextUrl);
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [lang]
+  );
+
+  const handleSwitchLanguage = useCallback(
+    (nextLang: LanguageCode) => {
+      if (nextLang === lang) return;
+      void Promise.all([
+        ensureDictionaryLoaded(nextLang),
+        ensureLocaleContentLoaded(nextLang),
+      ]).then(() => {
+        savePreferredLanguage(nextLang);
+        document.documentElement.lang = LANGUAGE_META[nextLang].htmlLang;
+        const targetRoute: AppRoute = route.view === 'not-found' ? { view: 'home' } : route;
+        const nextUrl = routeToUrl(targetRoute, nextLang);
+        const currentUrl = `${window.location.pathname}${window.location.hash}`;
+        if (currentUrl !== nextUrl) {
+          window.history.pushState(null, '', nextUrl);
+        }
+        setLang(nextLang);
+        if (targetRoute !== route) setRoute(targetRoute);
+        setLocaleVersion((v) => v + 1);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    },
+    [lang, route]
+  );
 
   useEffect(() => {
-    const onRouteChange = () => setRoute(parseCurrentRoute());
+    const onRouteChange = () => {
+      const parsed = parseCurrentRoute();
+      if (parsed.lang === 'en') {
+        setLang('en');
+        setRoute(parsed.route);
+      } else {
+        void Promise.all([
+          ensureDictionaryLoaded(parsed.lang),
+          ensureLocaleContentLoaded(parsed.lang),
+        ]).then(() => {
+          setLang(parsed.lang);
+          setRoute(parsed.route);
+          setLocaleVersion((v) => v + 1);
+        });
+      }
+    };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
     return () => {
@@ -446,28 +535,29 @@ export default function App() {
 
   // Dynamic SEO per route
   useEffect(() => {
-    if (route.view === 'home') applySeoForHome();
+    const localized = connectedBlogUrl ? articles : getLocalizedArticles(lang, articles);
+    if (route.view === 'home') applySeoForHome(lang);
     else if (route.view === 'article') {
-      const found = findArticleBySlug(route.slug, articles);
-      if (found) applySeoForArticle(found);
-      else applySeoForNotFound();
+      const found = findArticleBySlug(route.slug, localized);
+      if (found) applySeoForArticle(found, lang);
+      else applySeoForNotFound(lang);
     } else if (route.view === 'category') {
       const cat = getCategoryBySlug(route.slug);
-      if (cat) applySeoForCategory(cat);
-      else applySeoForNotFound();
-    } else if (route.view === 'tools') applySeoForTools(route.toolId);
-    else if (route.view === 'policy') applySeoForPolicy(route.pageId);
-    else if (route.view === 'blogger-hub') applySeoForBloggerHub();
-    else if (route.view === 'ai-center') applySeoForAICenter();
-    else if (route.view === 'news-center') applySeoForNewsCenter();
-    else if (route.view === 'briefing') applySeoForBriefing();
-    else if (route.view === 'trend-battle') applySeoForTrendBattle();
-    else if (route.view === 'whats-new') applySeoForWhatsNew();
-    else if (route.view === 'careers') applySeoForCareers(route.tab);
-    else if (route.view === 'not-found') applySeoForNotFound();
+      if (cat) applySeoForCategory(cat, lang);
+      else applySeoForNotFound(lang);
+    } else if (route.view === 'tools') applySeoForTools(route.toolId, lang);
+    else if (route.view === 'policy') applySeoForPolicy(route.pageId, lang);
+    else if (route.view === 'blogger-hub') applySeoForBloggerHub(lang);
+    else if (route.view === 'ai-center') applySeoForAICenter(lang);
+    else if (route.view === 'news-center') applySeoForNewsCenter(lang);
+    else if (route.view === 'briefing') applySeoForBriefing(lang);
+    else if (route.view === 'trend-battle') applySeoForTrendBattle(lang);
+    else if (route.view === 'whats-new') applySeoForWhatsNew(lang);
+    else if (route.view === 'careers') applySeoForCareers(route.tab, lang);
+    else if (route.view === 'not-found') applySeoForNotFound(lang);
 
-    trackSpaPageView(route.view);
-  }, [route, articles]);
+    trackSpaPageView(route.view, lang);
+  }, [route, articles, connectedBlogUrl, lang, localeVersion]);
 
   const briefingAbortRef = useRef<AbortController | null>(null);
   const briefingReqIdRef = useRef(0);
@@ -496,6 +586,7 @@ export default function App() {
         country: briefingCountryPref,
         category: briefingCategoryPref,
         count: briefingCountPref,
+        language: lang,
         signal: controller.signal,
       });
       if (controller.signal.aborted || reqId !== briefingReqIdRef.current) return;
@@ -525,10 +616,16 @@ export default function App() {
         id: `briefing-err-${Date.now()}`,
         aiAvailable: false,
         fallbackMode: true,
-        label: 'Fallback Mode · Verified Live RSS Headlines (AI Summary Unavailable)',
+        label: pickLang(
+          lang,
+          'Fallback Mode · Verified Live RSS Headlines (AI Summary Unavailable)',
+          'फ़ॉलबैक मोड · सत्यापित लाइव RSS सुर्खियाँ (AI सारांश अनुपलब्ध)',
+          'फॉलबॅक मोड · पडताळलेल्या थेट RSS मथळ्या (AI सारांश अनुपलब्ध)'
+        ),
         briefingDate: new Date().toISOString().slice(0, 10),
         generatedAt: new Date().toISOString(),
         modelName: 'gemini-4-hydrogen',
+        language: lang,
         countryPreference: briefingCountryPref,
         categoryPreference: briefingCategoryPref,
         overview: '',
@@ -536,10 +633,20 @@ export default function App() {
         fallbackArticles: candidates,
         note: note || undefined,
         errorMessage: isTimeout
-          ? 'The briefing request timed out. Displaying verified matching RSS headlines below — please try again.'
+          ? pickLang(
+              lang,
+              'The briefing request timed out. Displaying verified matching RSS headlines below — please try again.',
+              'ब्रीफिंग अनुरोध का समय समाप्त हो गया। नीचे सत्यापित RSS सुर्खियाँ दिखाई जा रही हैं — कृपया पुनः प्रयास करें।',
+              'ब्रीफिंग विनंतीची वेळ संपली. खाली पडताळलेल्या RSS मथळ्या दाखवत आहोत — कृपया पुन्हा प्रयत्न करा.'
+            )
           : err instanceof Error
           ? err.message
-          : 'Unable to reach briefing endpoint. Displaying verified matching RSS headlines below.',
+          : pickLang(
+              lang,
+              'Unable to reach briefing endpoint. Displaying verified matching RSS headlines below.',
+              'ब्रीफिंग सेवा से संपर्क नहीं हो सका। नीचे सत्यापित RSS सुर्खियाँ दिखाई जा रही हैं।',
+              'ब्रीफिंग सेवेशी संपर्क साधता आला नाही. खाली पडताळलेल्या RSS मथळ्या दाखवत आहोत.'
+            ),
       });
     } finally {
       window.clearTimeout(timeoutId);
@@ -698,17 +805,22 @@ export default function App() {
     setFeedError(null);
   };
 
-  const publicArticles = articles.filter((a) => a.editorialStatus !== 'draft-pending-review');
+  const t = getLoadedDictionary(lang);
+  const localizedArticles = connectedBlogUrl ? articles : getLocalizedArticles(lang, articles);
+  const publicArticles = localizedArticles.filter(
+    (a) => a.editorialStatus !== 'draft-pending-review'
+  );
   const activeArticle =
-    route.view === 'article' ? findArticleBySlug(route.slug, articles) ?? null : null;
+    route.view === 'article' ? findArticleBySlug(route.slug, localizedArticles) ?? null : null;
 
   return (
+    <I18nProvider lang={lang} onSwitchLanguage={handleSwitchLanguage}>
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
-        Skip to main content
+        {t.header.skipToContent}
       </a>
 
       <Header
@@ -721,7 +833,7 @@ export default function App() {
         <Suspense
           fallback={
             <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-16 text-sm text-slate-500">
-              Loading section…
+              {t.common.loadingSection}
             </div>
           }
         >
@@ -873,45 +985,44 @@ export default function App() {
           <section className="mx-auto max-w-[820px] px-4 sm:px-6 py-16">
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-8">
               <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 mb-2">
-                Page Not Available (Noindex)
+                {t.notFound.badge}
               </p>
               <h1 className="font-display text-3xl font-semibold text-slate-900">
-                Requested Page Not Found
+                {t.notFound.title}
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-slate-600">
-                The URL you requested is not an active canonical article or section on TRENDVERSE.
-                Explore our main newsroom or curated editorial desks below.
+                {t.notFound.description}
               </p>
               <div className="mt-6 flex flex-wrap gap-3 text-xs font-semibold">
                 <a
-                  href="/"
+                  href={routeToUrl({ view: 'home' }, lang)}
                   onClick={(e) => {
                     e.preventDefault();
                     navigate({ view: 'home' });
                   }}
                   className="rounded-lg bg-[#0b1324] px-4 py-2 text-white hover:bg-slate-800"
                 >
-                  Return to Home Newsroom
+                  {t.notFound.returnHomeBtn}
                 </a>
                 <a
-                  href="/news-center"
+                  href={routeToUrl({ view: 'news-center' }, lang)}
                   onClick={(e) => {
                     e.preventDefault();
                     navigate({ view: 'news-center' });
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-slate-800 hover:border-blue-500"
                 >
-                  Live Global News Center
+                  {t.notFound.newsCenterBtn}
                 </a>
                 <a
-                  href="/policy/about"
+                  href={routeToUrl({ view: 'policy', pageId: 'about' }, lang)}
                   onClick={(e) => {
                     e.preventDefault();
                     navigate({ view: 'policy', pageId: 'about' });
                   }}
                   className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-slate-800 hover:border-blue-500"
                 >
-                  About TRENDVERSE
+                  {t.notFound.aboutBtn}
                 </a>
               </div>
             </div>
@@ -975,5 +1086,6 @@ export default function App() {
 
       <ConsentBanner onNavigate={navigate} />
     </div>
+    </I18nProvider>
   );
 }

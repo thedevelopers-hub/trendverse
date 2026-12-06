@@ -43,6 +43,25 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/p/about.html", "destination": "/policy/about", "permanent": true },
+    { "source": "/p/contact.html", "destination": "/policy/contact", "permanent": true },
+    { "source": "/p/privacy.html", "destination": "/policy/privacy-policy", "permanent": true },
+    { "source": "/p/terms.html", "destination": "/policy/terms-and-conditions", "permanent": true },
+    { "source": "/p/free-tools.html", "destination": "/tools", "permanent": true },
+    { "source": "/policy/about-us", "destination": "/policy/about", "permanent": true },
+    { "source": "/policy/contact-us", "destination": "/policy/contact", "permanent": true },
+    { "source": "/policy/privacy", "destination": "/policy/privacy-policy", "permanent": true },
+    { "source": "/policy/terms", "destination": "/policy/terms-and-conditions", "permanent": true },
+    { "source": "/hi/policy/about-us", "destination": "/hi/policy/about", "permanent": true },
+    { "source": "/hi/policy/contact-us", "destination": "/hi/policy/contact", "permanent": true },
+    { "source": "/hi/policy/privacy", "destination": "/hi/policy/privacy-policy", "permanent": true },
+    { "source": "/hi/policy/terms", "destination": "/hi/policy/terms-and-conditions", "permanent": true },
+    { "source": "/mr/policy/about-us", "destination": "/mr/policy/about", "permanent": true },
+    { "source": "/mr/policy/contact-us", "destination": "/mr/policy/contact", "permanent": true },
+    { "source": "/mr/policy/privacy", "destination": "/mr/policy/privacy-policy", "permanent": true },
+    { "source": "/mr/policy/terms", "destination": "/mr/policy/terms-and-conditions", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/sitemap.xml",
@@ -57,8 +76,16 @@
       "destination": "/api/seo-files?file=ads"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|\\.well-known/|llms\\.txt|sitemap\\.xml|robots\\.txt|ads\\.txt|logo\\.png|og-image\\.png|favicon\\.ico).*)",
-      "destination": "/index.html"
+      "source": "/careers/tools/(.*)",
+      "destination": "/careers/tools.html"
+    },
+    {
+      "source": "/hi/careers/tools/(.*)",
+      "destination": "/hi/careers/tools.html"
+    },
+    {
+      "source": "/mr/careers/tools/(.*)",
+      "destination": "/mr/careers/tools.html"
     }
   ]
 }

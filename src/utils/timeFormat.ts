@@ -1,3 +1,5 @@
+import { LANGUAGE_META, LanguageCode } from '../i18n/types';
+
 export interface WorldClockCity {
   city: string;
   region: string;
@@ -15,6 +17,10 @@ export const WORLD_CLOCK_CITIES: WorldClockCity[] = [
   { city: 'Sydney', region: 'AU', timeZone: 'Australia/Sydney' },
 ];
 
+function getLocaleTag(lang: LanguageCode = 'en'): string {
+  return LANGUAGE_META[lang]?.bcp47 || 'en-US';
+}
+
 export function getVisitorTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -23,20 +29,25 @@ export function getVisitorTimeZone(): string {
   }
 }
 
-export function formatLiveClock(date: Date, useUtc: boolean): {
+export function formatLiveClock(
+  date: Date,
+  useUtc: boolean,
+  lang: LanguageCode = 'en'
+): {
   weekday: string;
   dateText: string;
   timeText: string;
   zoneLabel: string;
 } {
   const timeZone = useUtc ? 'UTC' : getVisitorTimeZone();
+  const locale = getLocaleTag(lang);
 
-  const weekday = new Intl.DateTimeFormat('en-US', {
+  const weekday = new Intl.DateTimeFormat(locale, {
     weekday: 'long',
     timeZone,
   }).format(date);
 
-  const dateText = new Intl.DateTimeFormat('en-US', {
+  const dateText = new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -65,7 +76,11 @@ export function formatLiveClock(date: Date, useUtc: boolean): {
   };
 }
 
-export function formatCityClock(date: Date, timeZone: string): {
+export function formatCityClock(
+  date: Date,
+  timeZone: string,
+  lang: LanguageCode = 'en'
+): {
   time: string;
   day: string;
   tzShort: string;
@@ -77,7 +92,7 @@ export function formatCityClock(date: Date, timeZone: string): {
     timeZone,
   }).format(date);
 
-  const day = new Intl.DateTimeFormat('en-US', {
+  const day = new Intl.DateTimeFormat(getLocaleTag(lang), {
     weekday: 'short',
     timeZone,
   }).format(date);
@@ -91,12 +106,16 @@ export function formatCityClock(date: Date, timeZone: string): {
   return { time, day, tzShort };
 }
 
-export function formatPublicationTimestamp(isoString: string, useUtc: boolean): string {
+export function formatPublicationTimestamp(
+  isoString: string,
+  useUtc: boolean,
+  lang: LanguageCode = 'en'
+): string {
   const parsed = new Date(isoString);
   if (Number.isNaN(parsed.getTime())) return isoString;
 
   const timeZone = useUtc ? 'UTC' : getVisitorTimeZone();
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(getLocaleTag(lang), {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',
@@ -107,28 +126,62 @@ export function formatPublicationTimestamp(isoString: string, useUtc: boolean): 
   }).format(parsed);
 }
 
-export function formatRelativeTime(isoString: string, nowMs: number = Date.now()): string {
+export function formatRelativeTime(
+  isoString: string,
+  nowMs: number = Date.now(),
+  lang: LanguageCode = 'en'
+): string {
   const target = Date.parse(isoString);
   if (Number.isNaN(target)) return '';
   const diffSec = Math.max(0, Math.floor((nowMs - target) / 1000));
-  if (diffSec < 60) return 'Just now';
+  if (diffSec < 60) {
+    if (lang === 'hi') return 'अभी-अभी';
+    if (lang === 'mr') return 'आत्ताच';
+    return 'Just now';
+  }
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} ${diffMin === 1 ? 'minute' : 'minutes'} ago`;
+  if (diffMin < 60) {
+    if (lang === 'hi') return `${diffMin} मिनट पहले`;
+    if (lang === 'mr') return `${diffMin} मिनिटांपूर्वी`;
+    return `${diffMin} ${diffMin === 1 ? 'minute' : 'minutes'} ago`;
+  }
   const diffHrs = Math.floor(diffMin / 60);
-  if (diffHrs < 24) return `${diffHrs} ${diffHrs === 1 ? 'hour' : 'hours'} ago`;
+  if (diffHrs < 24) {
+    if (lang === 'hi') return `${diffHrs} घंटे पहले`;
+    if (lang === 'mr') return `${diffHrs} तासांपूर्वी`;
+    return `${diffHrs} ${diffHrs === 1 ? 'hour' : 'hours'} ago`;
+  }
   const diffDays = Math.floor(diffHrs / 24);
+  if (lang === 'hi') return `${diffDays} दिन पहले`;
+  if (lang === 'mr') return `${diffDays} दिवसांपूर्वी`;
   return `${diffDays} ${diffDays === 1 ? 'day' : 'days'} ago`;
 }
 
-export function getArticleFreshnessLabel(isoString: string, nowMs: number = Date.now()): string {
+export function getArticleFreshnessLabel(
+  isoString: string,
+  nowMs: number = Date.now(),
+  lang: LanguageCode = 'en'
+): string {
   const target = Date.parse(isoString);
-  if (Number.isNaN(target)) return 'Timestamp unverified';
+  if (Number.isNaN(target)) {
+    return lang === 'hi' ? 'समय असत्यापित' : lang === 'mr' ? 'वेळ असत्यापित' : 'Timestamp unverified';
+  }
   const ageMs = nowMs - target;
-  if (ageMs < 0) return 'Scheduled';
+  if (ageMs < 0) {
+    return lang === 'hi' ? 'निर्धारित' : lang === 'mr' ? 'नियोजित' : 'Scheduled';
+  }
   const ageHours = ageMs / (60 * 60 * 1000);
-  if (ageHours < 6) return 'Fresh (<6h)';
-  if (ageHours < 24) return 'Today (<24h)';
-  if (ageHours < 48) return 'Recent (1–2d)';
+  if (ageHours < 6) {
+    return lang === 'hi' ? 'ताज़ा (<6घं)' : lang === 'mr' ? 'ताजी (<6ता)' : 'Fresh (<6h)';
+  }
+  if (ageHours < 24) {
+    return lang === 'hi' ? 'आज (<24घं)' : lang === 'mr' ? 'आज (<24ता)' : 'Today (<24h)';
+  }
+  if (ageHours < 48) {
+    return lang === 'hi' ? 'हाल ही में (1–2दि)' : lang === 'mr' ? 'अलीकडील (1–2दि)' : 'Recent (1–2d)';
+  }
   const ageDays = Math.floor(ageHours / 24);
+  if (lang === 'hi') return `पुराना लेख (${ageDays} दिन पहले)`;
+  if (lang === 'mr') return `मागील लेख (${ageDays} दिवसांपूर्वी)`;
   return `Older article (${ageDays}d ago)`;
 }

@@ -2,13 +2,17 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ExternalLink, FileCheck2, Link2, Share2 } from 'lucide-react';
 import { AppRoute, Article, CategorySlug } from '../types/editorial';
 import { EVERGREEN_ARTICLES, getArticleBySlug } from '../data/articles';
-import { getAuthorProfile } from '../data/authors';
-import { EDITORIAL_CATEGORIES } from '../data/categories';
+import {
+  getLocalizedArticle,
+  getLocalizedAuthorProfile,
+  getLocalizedCategories,
+} from '../data/localizedContent';
 import { routeToUrl } from '../utils/routes';
 import { applySeoForArticle } from '../utils/seo';
 import { trackCtaClick } from '../utils/thirdPartyScripts';
 import { EditorialVisual } from './EditorialVisual';
 import { AdSlot } from './AdSlot';
+import { pickLang, useI18n } from '../i18n/index';
 
 const DESK_AFFINITY: Record<CategorySlug, CategorySlug[]> = {
   'technology-ai': ['entertainment', 'science-space', 'business-finance'],
@@ -30,19 +34,23 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
   allArticles,
   onNavigate,
 }) => {
+  const { lang, t } = useI18n();
+  const localizedCategories = getLocalizedCategories(lang);
+
   const article = useMemo(() => {
-    if (inputArticle.sections.length === 0 && !inputArticle.isLiveBloggerPost) {
-      return getArticleBySlug(inputArticle.slug, EVERGREEN_ARTICLES) || inputArticle;
-    }
-    return inputArticle;
-  }, [inputArticle]);
+    const resolved =
+      inputArticle.sections.length === 0 && !inputArticle.isLiveBloggerPost
+        ? getArticleBySlug(inputArticle.slug, EVERGREEN_ARTICLES) || inputArticle
+        : inputArticle;
+    return getLocalizedArticle(resolved, lang);
+  }, [inputArticle, lang]);
 
   useEffect(() => {
-    applySeoForArticle(article);
-  }, [article]);
+    applySeoForArticle(article, lang);
+  }, [article, lang]);
 
   const [copied, setCopied] = useState(false);
-  const authorProfile = getAuthorProfile(article.authorId);
+  const authorProfile = getLocalizedAuthorProfile(article.authorId, lang);
 
   // Rank related articles by same category, specific shared labels, then cross-desk topical affinity
   const relatedArticles = useMemo(() => {
@@ -55,30 +63,31 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
     return allArticles
       .filter((candidate) => candidate.id !== article.id)
       .map((candidate) => {
-        const sameCategory = candidate.category === article.category ? 6 : 0;
-        const sharedSpecific = candidate.labels.filter((l) =>
+        const localizedCandidate = getLocalizedArticle(candidate, lang);
+        const sameCategory = localizedCandidate.category === article.category ? 6 : 0;
+        const sharedSpecific = localizedCandidate.labels.filter((l) =>
           specificLabels.has(l.toLowerCase())
         ).length;
-        const sharedAny = candidate.labels.filter((l) =>
+        const sharedAny = localizedCandidate.labels.filter((l) =>
           allLabels.has(l.toLowerCase())
         ).length;
-        const affinityIdx = affinityOrder.indexOf(candidate.category);
+        const affinityIdx = affinityOrder.indexOf(localizedCandidate.category);
         const affinityScore = affinityIdx >= 0 ? 3 - affinityIdx : 0;
         return {
-          candidate,
+          candidate: localizedCandidate,
           score: sameCategory + sharedSpecific * 3 + sharedAny + affinityScore,
         };
       })
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map((entry) => entry.candidate);
-  }, [allArticles, article]);
+  }, [allArticles, article, lang]);
 
   const handleCopyLink = async () => {
     trackCtaClick({
       ctaName: 'copy_article_link',
       ctaLocation: 'article_header',
-      destination: routeToUrl({ view: 'article', slug: article.slug }),
+      destination: routeToUrl({ view: 'article', slug: article.slug }, lang),
     });
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -99,25 +108,25 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
   const shareTitle = encodeURIComponent(article.title);
   const statusLabel =
     article.editorialStatus === 'needs-editorial-verification'
-      ? 'Flagged for Editorial Verification'
+      ? t.common.verificationFlagBadge
       : article.editorialStatus === 'draft-pending-review'
-      ? 'Draft Pending Human Review'
-      : 'Human-Reviewed Editorial Explainer';
+      ? t.common.draftBadge
+      : t.common.humanReviewedBadge;
 
   return (
     <article className="mx-auto max-w-[1200px] px-4 sm:px-6 py-10 lg:py-14">
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <a
-          href="/"
+          href={routeToUrl({ view: 'home' }, lang)}
           onClick={(e) => handleSpaNav(e, { view: 'home' })}
           className="hover:text-blue-600 cursor-pointer"
         >
-          Home
+          {t.common.home}
         </a>
         <span aria-hidden="true">/</span>
         <a
-          href={routeToUrl({ view: 'category', slug: article.category })}
+          href={routeToUrl({ view: 'category', slug: article.category }, lang)}
           onClick={(e) => handleSpaNav(e, { view: 'category', slug: article.category })}
           className="hover:text-blue-600 cursor-pointer"
         >
@@ -133,21 +142,23 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
       <header className="max-w-3xl">
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mb-3">
           <a
-            href={routeToUrl({ view: 'category', slug: article.category })}
+            href={routeToUrl({ view: 'category', slug: article.category }, lang)}
             onClick={(e) => handleSpaNav(e, { view: 'category', slug: article.category })}
             className="font-semibold text-blue-600 hover:underline cursor-pointer"
           >
             {article.categoryName}
           </a>
           <span aria-hidden="true">·</span>
-          <span>{article.readTimeMinutes} min read</span>
-          <span aria-hidden="true">·</span>
           <span>
-            Published <time dateTime={article.publishedAt}>{article.publishedAt}</time>
+            {article.readTimeMinutes} {t.common.minRead}
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            Updated <time dateTime={article.updatedAt}>{article.updatedAt}</time>
+            {t.common.published} <time dateTime={article.publishedAt}>{article.publishedAt}</time>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {t.common.updated} <time dateTime={article.updatedAt}>{article.updatedAt}</time>
           </span>
         </div>
 
@@ -163,13 +174,13 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               aria-hidden="true"
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0b1324] font-display text-sm font-bold text-white"
             >
-              {authorProfile.type === 'Person' ? authorProfile.name.slice(0, 1).toUpperCase() : 'TV'}
+              {authorProfile.type === 'Person' ? 'V' : 'TV'}
             </div>
             <div>
               <div className="text-sm font-semibold text-slate-900">{article.authorName}</div>
               <div className="text-xs text-slate-500">
                 {article.authorRole}
-                {article.reviewedBy ? ` · Reviewed by ${article.reviewedBy}` : ''}
+                {article.reviewedBy ? ` · ${t.article.reviewedByPrefix} ${article.reviewedBy}` : ''}
               </div>
               <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-blue-700">
                 <FileCheck2 className="h-3 w-3" aria-hidden="true" />
@@ -187,12 +198,12 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               {copied ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                  <span>Copied</span>
+                  <span>{t.article.copiedBtn}</span>
                 </>
               ) : (
                 <>
                   <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Copy Link</span>
+                  <span>{t.article.copyLinkBtn}</span>
                 </>
               )}
             </button>
@@ -204,7 +215,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Share on X</span>
+              <span>{pickLang(lang, 'Share on X', 'X पर साझा करें', 'X वर शेअर करा')}</span>
             </a>
 
             <a
@@ -238,13 +249,13 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
       {/* Editorial Brief: What Happened / Why It Matters / What Readers Should Understand */}
       {article.editorialContext && (
         <section
-          aria-label="Editorial Context Summary"
+          aria-label={t.article.whatHappenedLabel}
           className="mb-10 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-6"
         >
           <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-700 mb-1.5">
-                Context &amp; Background
+                {t.article.whatHappenedLabel}
               </h2>
               <p className="text-sm leading-relaxed text-slate-700">
                 {article.editorialContext.whatHappened}
@@ -252,7 +263,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             </div>
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-700 mb-1.5">
-                Why It Matters
+                {t.article.whyItMattersLabel}
               </h2>
               <p className="text-sm leading-relaxed text-slate-700">
                 {article.editorialContext.whyItMatters}
@@ -260,7 +271,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             </div>
             <div>
               <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-700 mb-1.5">
-                What Readers Should Understand
+                {t.article.whatToUnderstandLabel}
               </h2>
               <p className="text-sm leading-relaxed text-slate-700">
                 {article.editorialContext.whatReadersShouldUnderstand}
@@ -276,9 +287,9 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           {article.sections.length > 0 && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 lg:sticky lg:top-24">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-                Table of Contents
+                {pickLang(lang, 'Table of Contents', 'विषय सूची', 'अनुक्रमणिका')}
               </h2>
-              <nav aria-label="Article sections">
+              <nav aria-label={pickLang(lang, 'Article sections', 'लेख अनुभाग', 'लेख विभाग')}>
                 <ol className="space-y-2.5 text-sm">
                   {article.sections.map((sec, idx) => (
                     <li key={sec.id}>
@@ -308,7 +319,12 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             {article.isLiveBloggerPost && article.rawHtmlBody ? (
               <div className="space-y-4">
                 <div className="rounded-lg border border-blue-200 bg-blue-50/60 px-4 py-3 text-xs text-slate-700">
-                  Loaded from connected Blogger feed.
+                  {pickLang(
+                    lang,
+                    'Loaded from connected Blogger feed.',
+                    'कनेक्टेड ब्लॉगर फ़ीड से लोड किया गया।',
+                    'जोडलेल्या ब्लॉगर फीडमधून लोड केले.'
+                  )}
                   {article.externalUrl && (
                     <>
                       {' '}
@@ -318,7 +334,12 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                         rel="noopener noreferrer"
                         className="font-semibold text-blue-600 underline"
                       >
-                        View original Blogger post
+                        {pickLang(
+                          lang,
+                          'View original Blogger post',
+                          'मूल ब्लॉगर पोस्ट देखें',
+                          'मूळ ब्लॉगर पोस्ट पहा'
+                        )}
                       </a>
                     </>
                   )}
@@ -339,7 +360,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                       <p
                         key={pIdx}
                         className={
-                          secIdx === 0 && pIdx === 0
+                          secIdx === 0 && pIdx === 0 && lang === 'en'
                             ? 'first-letter:float-left first-letter:mr-3 first-letter:mt-1 first-letter:font-display first-letter:text-5xl first-letter:font-bold first-letter:leading-none first-letter:text-navy-900'
                             : ''
                         }
@@ -364,20 +385,40 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
               ))
             )}
 
+            {/* Grounded Frequently Asked Questions */}
+            {article.faqs && article.faqs.length > 0 && (
+              <section
+                aria-label={t.article.faqHeading}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-6 space-y-4"
+              >
+                <h2 className="font-display text-xl font-semibold text-slate-900">
+                  {t.article.faqHeading}
+                </h2>
+                <div className="space-y-4">
+                  {article.faqs.map((faq) => (
+                    <div key={faq.question} className="border-t border-slate-200 pt-3 first:border-t-0 first:pt-0">
+                      <h3 className="text-sm font-semibold text-slate-900">{faq.question}</h3>
+                      <p className="mt-1 text-sm leading-relaxed text-slate-700">{faq.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
             {/* Contextual Cluster Guides & Utilities */}
             {article.contextualLinks && article.contextualLinks.length > 0 && (
               <section
-                aria-label="Related guides and utilities on TRENDVERSE"
+                aria-label={t.article.contextualLinksHeading}
                 className="rounded-xl border border-blue-200/70 bg-blue-50/40 p-5"
               >
                 <h2 className="font-display text-base font-semibold text-slate-900 mb-3">
-                  Explore Related Guides &amp; Tools
+                  {t.article.contextualLinksHeading}
                 </h2>
                 <ul className="space-y-2.5 text-sm">
                   {article.contextualLinks.map((item) => (
                     <li key={item.label} className="leading-snug">
                       <a
-                        href={routeToUrl(item.route)}
+                        href={routeToUrl(item.route, lang)}
                         onClick={(e) => handleSpaNav(e, item.route)}
                         className="font-semibold text-blue-700 hover:underline"
                       >
@@ -393,18 +434,21 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             {/* Topic Labels & Category Desk Links */}
             <div className="border-t border-slate-200 pt-6">
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                <span className="font-semibold text-slate-700">Topics:</span>
+                <span className="font-semibold text-slate-700">
+                  {pickLang(lang, 'Topics:', 'विषय:', 'विषय:')}
+                </span>
                 {article.labels.map((label, idx) => {
-                  const matchingCat = EDITORIAL_CATEGORIES.find(
+                  const matchingCat = localizedCategories.find(
                     (c) =>
                       c.name.toLowerCase() === label.toLowerCase() ||
-                      c.bloggerLabel.toLowerCase() === label.toLowerCase()
+                      c.bloggerLabel.toLowerCase() === label.toLowerCase() ||
+                      (idx === 0 && c.slug === article.category)
                   );
                   return (
                     <React.Fragment key={label}>
                       {matchingCat ? (
                         <a
-                          href={routeToUrl({ view: 'category', slug: matchingCat.slug })}
+                          href={routeToUrl({ view: 'category', slug: matchingCat.slug }, lang)}
                           onClick={(e) =>
                             handleSpaNav(e, { view: 'category', slug: matchingCat.slug })
                           }
@@ -426,7 +470,7 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             {article.sources.length > 0 && (
               <section className="rounded-xl border border-slate-200 bg-slate-50 p-6">
                 <h2 className="font-display text-lg font-semibold text-slate-900 mb-3">
-                  Sources &amp; Primary References
+                  {t.article.sourcesHeading}
                 </h2>
                 <ul className="space-y-2.5 text-sm">
                   {article.sources.map((src) => (
@@ -451,48 +495,48 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
 
             {/* Author, Editorial Review & Corrections Notice */}
             <section
-              aria-label="Authorship and editorial verification"
+              aria-label={t.article.authorCardLabel}
               className="rounded-xl border border-slate-200 bg-white p-6 space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-lg font-semibold text-slate-900">
-                    About {authorProfile.name}
+                    {authorProfile.name}
                   </h2>
                   <p className="text-xs font-medium text-blue-700">{authorProfile.role}</p>
                 </div>
                 <span className="text-xs font-medium text-slate-500">
                   {statusLabel}
-                  {article.lastReviewedAt ? ` · Verified ${article.lastReviewedAt}` : ''}
+                  {article.lastReviewedAt ? ` · ${t.article.lastReviewedPrefix} ${article.lastReviewedAt}` : ''}
                 </span>
               </div>
               <p className="text-sm leading-relaxed text-slate-600">{authorProfile.bio}</p>
               {article.correctionNote && (
                 <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
-                  <strong>Revision Note:</strong> {article.correctionNote}
+                  <strong>{t.article.revisionNoteLabel}:</strong> {article.correctionNote}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
                 <a
-                  href="/policy/editorial-policy"
+                  href={routeToUrl({ view: 'policy', pageId: 'editorial-policy' }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'policy', pageId: 'editorial-policy' })}
                   className="font-medium text-blue-600 hover:underline"
                 >
-                  Editorial Policy
+                  {t.policyMeta['editorial-policy'].title}
                 </a>
                 <a
-                  href="/policy/corrections-policy"
+                  href={routeToUrl({ view: 'policy', pageId: 'corrections-policy' }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'policy', pageId: 'corrections-policy' })}
                   className="font-medium text-blue-600 hover:underline"
                 >
-                  Corrections &amp; Attribution Policy
+                  {t.policyMeta['corrections-policy'].title}
                 </a>
                 <a
-                  href="/policy/contact"
+                  href={routeToUrl({ view: 'policy', pageId: 'contact' }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'policy', pageId: 'contact' })}
                   className="font-medium text-blue-600 hover:underline"
                 >
-                  Report an Error
+                  {pickLang(lang, 'Report an Error', 'त्रुटि की सूचना दें', 'चूक कळवा')}
                 </a>
               </div>
             </section>
@@ -505,21 +549,21 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         <section className="mt-16 border-t border-slate-200 pt-10">
           <div className="flex items-center justify-between mb-6">
             <h2 className="font-display text-2xl font-semibold text-slate-900">
-              Related Explainers
+              {t.article.relatedHeading}
             </h2>
             <a
-              href="/"
+              href={routeToUrl({ view: 'home' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'home' })}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>Back to Home</span>
+              <span>{t.common.backToHome}</span>
             </a>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             {relatedArticles.map((rel) => {
-              const relUrl = routeToUrl({ view: 'article', slug: rel.slug });
+              const relUrl = routeToUrl({ view: 'article', slug: rel.slug }, lang);
               return (
                 <article
                   key={rel.id}
@@ -541,10 +585,10 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                   <a
                     href={relUrl}
                     onClick={(e) => handleSpaNav(e, { view: 'article', slug: rel.slug })}
-                    aria-label={`Read explainer: ${rel.title}`}
+                    aria-label={`${t.common.readExplainer}: ${rel.title}`}
                     className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 cursor-pointer"
                   >
-                    <span>Read story</span>
+                    <span>{t.common.readStory}</span>
                     <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </a>
                 </article>
@@ -556,13 +600,13 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           <div className="mt-8 rounded-xl border border-slate-200 bg-slate-50 p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-700">
-                Explore Editorial Desks:
+                {t.article.exploreDesksHeading}:
               </span>
               <div className="flex flex-wrap gap-2 text-xs font-medium">
-                {EDITORIAL_CATEGORIES.map((cat) => (
+                {localizedCategories.map((cat) => (
                   <a
                     key={cat.slug}
-                    href={routeToUrl({ view: 'category', slug: cat.slug })}
+                    href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
                     onClick={(e) => handleSpaNav(e, { view: 'category', slug: cat.slug })}
                     className={`rounded-lg border px-3 py-1.5 transition-colors cursor-pointer ${
                       cat.slug === article.category
@@ -574,11 +618,11 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                   </a>
                 ))}
                 <a
-                  href={routeToUrl({ view: 'news-center' })}
+                  href={routeToUrl({ view: 'news-center' }, lang)}
                   onClick={(e) => handleSpaNav(e, { view: 'news-center' })}
                   className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-slate-700 hover:border-blue-500 hover:text-blue-700 cursor-pointer"
                 >
-                  Live Global News Center
+                  {t.article.liveNewsCenterLink}
                 </a>
               </div>
             </div>

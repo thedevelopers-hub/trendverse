@@ -47,6 +47,7 @@ import {
 } from '../../utils/careerPreferences';
 import { formatRelativeTime } from '../../utils/timeFormat';
 import { routeToUrl } from '../../utils/routes';
+import { pickLang, useI18n } from '../../i18n/index';
 import { AdSlot } from '../AdSlot';
 import { JobListingCard } from './JobListingCard';
 import { CareerToolsSuite } from './CareerToolsSuite';
@@ -132,6 +133,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
   initialToolId = 'resume-builder',
   onNavigate,
 }) => {
+  const { lang, meta, t } = useI18n();
   const [liveClock, setLiveClock] = useState<Date>(() => new Date());
   const [profile, setProfile] = useState<CareerProfilePreferences>(() => loadCareersProfile());
   const [geoStatusMessage, setGeoStatusMessage] = useState<string | null>(null);
@@ -495,7 +497,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
 
   const formattedClock = useMemo(() => {
     try {
-      return new Intl.DateTimeFormat('en-GB', {
+      return new Intl.DateTimeFormat(meta.bcp47, {
         timeZone: profile.timezone,
         weekday: 'short',
         year: 'numeric',
@@ -509,7 +511,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
     } catch {
       return liveClock.toUTCString();
     }
-  }, [liveClock, profile.timezone]);
+  }, [liveClock, meta.bcp47, profile.timezone]);
 
   const savedIdSet = useMemo(
     () => new Set(profile.savedOpportunities.map((s) => s.id)),
@@ -540,7 +542,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           {/* Breadcrumb */}
           <nav aria-label="Breadcrumb" className="text-xs text-slate-400 mb-3 flex items-center gap-2">
             <a
-              href="/"
+              href={routeToUrl({ view: 'home' }, lang)}
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
@@ -548,11 +550,11 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               }}
               className="hover:text-white cursor-pointer"
             >
-              TRENDVERSE Home
+              TRENDVERSE {t.common.home}
             </a>
             <span>/</span>
             <a
-              href="/careers"
+              href={routeToUrl({ view: 'careers', tab: 'overview' }, lang)}
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
@@ -560,13 +562,13 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               }}
               className="hover:text-white cursor-pointer"
             >
-              Careers
+              {t.header.navCareers}
             </a>
             {activeTab !== 'overview' && (
               <>
                 <span>/</span>
                 <span className="text-blue-400 font-semibold">
-                  {CAREERS_TABS.find((t) => t.id === activeTab)?.label}
+                  {t.careers.tabs[activeTab]}
                 </span>
               </>
             )}
@@ -575,16 +577,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-400">
-                <span>TRENDVERSE CAREERS 1.0</span>
+                <span>{t.careers.portalTitle}</span>
                 <span className="text-slate-500">·</span>
-                <span className="text-emerald-400">100% Free Public Feeds &amp; Browser Tools</span>
+                <span className="text-emerald-400">{t.careers.portalBadge}</span>
               </div>
               <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Discover Opportunities. Build Your Future.
+                {t.careers.highlightHeading}
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-slate-300 leading-relaxed">
-                International jobs, paid &amp; remote internships, fresher pathways, verified university
-                scholarships, official government portals, and 10 free career utilities.
+                {t.careers.portalSubtitle}
               </p>
             </div>
 
@@ -602,13 +603,13 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   className="inline-flex items-center gap-1 rounded border border-white/20 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-white/10 disabled:opacity-50 cursor-pointer"
                 >
                   <RefreshCw className={`h-3 w-3 ${jobsLoading ? 'animate-spin' : ''}`} />
-                  <span>Sync Feeds</span>
+                  <span>{t.careers.refreshBtn}</span>
                 </button>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <select
-                  aria-label="Select display timezone"
+                  aria-label={pickLang(lang, 'Select display timezone', 'समय क्षेत्र चुनें', 'वेळ क्षेत्र निवडा')}
                   value={profile.timezone}
                   onChange={(e) =>
                     updateProfile((prev) => ({ ...prev, timezone: e.target.value }))
@@ -631,7 +632,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   className="inline-flex items-center gap-1 rounded border border-blue-500/40 bg-blue-600/20 px-2.5 py-1 text-[11px] font-medium text-blue-200 hover:bg-blue-600/30 cursor-pointer"
                 >
                   <MapPin className="h-3 w-3" aria-hidden="true" />
-                  <span>Use My Location</span>
+                  <span>{pickLang(lang, 'Use My Location', 'मेरा स्थान उपयोग करें', 'माझे स्थान वापरा')}</span>
                 </button>
 
                 <button
@@ -640,7 +641,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   className="inline-flex items-center gap-1 rounded border border-white/20 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
                 >
                   <SlidersHorizontal className="h-3 w-3" aria-hidden="true" />
-                  <span>Personalize</span>
+                  <span>{pickLang(lang, 'Personalize', 'व्यक्तिगत प्राथमिकताएँ', 'वैयक्तिकरण')}</span>
                 </button>
               </div>
               {geoStatusMessage && <p className="text-[11px] text-blue-300">{geoStatusMessage}</p>}
@@ -650,22 +651,22 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           {/* Careers 8-Route Sub-Navigation Tabs */}
           <div
             role="tablist"
-            aria-label="TRENDVERSE Careers Sections"
+            aria-label={t.careers.portalTitle}
             className="mt-7 flex items-center gap-2 overflow-x-auto pb-1"
           >
-            {CAREERS_TABS.map((t) => {
-              const Icon = t.icon;
-              const isActive = activeTab === t.id;
+            {CAREERS_TABS.map((tItem) => {
+              const Icon = tItem.icon;
+              const isActive = activeTab === tItem.id;
               return (
                 <a
-                  key={t.id}
-                  href={t.path}
+                  key={tItem.id}
+                  href={routeToUrl({ view: 'careers', tab: tItem.id }, lang)}
                   role="tab"
                   aria-selected={isActive}
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                     e.preventDefault();
-                    onNavigate({ view: 'careers', tab: t.id });
+                    onNavigate({ view: 'careers', tab: tItem.id });
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
@@ -674,7 +675,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>{t.label}</span>
+                  <span>{t.careers.tabs[tItem.id]}</span>
                 </a>
               );
             })}
@@ -687,14 +688,19 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
         {/* Personalized Preferences Drawer (localStorage, anonymous) */}
         {showPersonalize && (
           <section
-            aria-label="Personalize career preferences"
+            aria-label={pickLang(lang, 'Personalize career preferences', 'करियर प्राथमिकताएँ अनुकूलित करें', 'करिअर प्राधान्ये सानुकूलित करा')}
             className="rounded-xl border border-blue-200 bg-white p-5 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-blue-600" aria-hidden="true" />
                 <h2 className="font-display text-base font-bold text-slate-900">
-                  Anonymous Personalized Career Preferences (Stored Locally in Your Browser)
+                  {pickLang(
+                    lang,
+                    'Anonymous Personalized Career Preferences (Stored Locally in Your Browser)',
+                    'गुमनाम व्यक्तिगत करियर प्राथमिकताएँ (केवल आपके ब्राउज़र में सहेजी गईं)',
+                    'निनावी वैयक्तिक करिअर प्राधान्ये (फक्त तुमच्या ब्राउझरमध्ये जतन केलेली)'
+                  )}
                 </h2>
               </div>
               <button
@@ -703,7 +709,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Clear Local Profile</span>
+                <span>{pickLang(lang, 'Clear Local Profile', 'स्थानीय प्रोफ़ाइल साफ़ करें', 'स्थानिक प्रोफाइल साफ करा')}</span>
               </button>
             </div>
 
@@ -796,13 +802,13 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
         {/* Error notice if feeds completely failed */}
         {jobsError && (
           <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900 flex items-center justify-between gap-4">
-            <span>Unable to sync live job providers: {jobsError}</span>
+            <span>{pickLang(lang, 'Unable to sync live job providers:', 'लाइव जॉब प्रदाता सिंक करने में असमर्थ:', 'थेट नोकरी प्रदाते सिंक करता आले नाहीत:')} {jobsError}</span>
             <button
               type="button"
               onClick={() => void loadAllCareersData(true)}
               className="rounded-lg bg-red-800 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer"
             >
-              Retry
+              {t.common.retry}
             </button>
           </div>
         )}
@@ -815,7 +821,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
             {/* Live Dashboard Stats Grid */}
             <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <a
-                href={routeToUrl({ view: 'careers', tab: 'jobs' })}
+                href={routeToUrl({ view: 'careers', tab: 'jobs' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -823,15 +829,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 }}
                 className="block rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 cursor-pointer"
               >
-                <p className="text-xs text-slate-500">Live Job Updates</p>
+                <p className="text-xs text-slate-500">{pickLang(lang, 'Live Job Updates', 'लाइव जॉब अपडेट', 'थेट नोकरी अपडेट्स')}</p>
                 <p className="mt-1 font-mono-tabular text-2xl font-bold text-slate-900">
                   {jobsLoading ? '…' : allJobs.length}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-blue-700">Search all jobs →</p>
+                <p className="mt-1 text-[11px] font-medium text-blue-700">{pickLang(lang, 'Search all jobs →', 'सभी नौकरियाँ खोजें →', 'सर्व नोकऱ्या शोधा →')}</p>
               </a>
 
               <a
-                href={routeToUrl({ view: 'careers', tab: 'internships' })}
+                href={routeToUrl({ view: 'careers', tab: 'internships' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -839,15 +845,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 }}
                 className="block rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 cursor-pointer"
               >
-                <p className="text-xs text-slate-500">Internships &amp; Student</p>
+                <p className="text-xs text-slate-500">{pickLang(lang, 'Internships & Student', 'इंटर्नशिप और छात्र', 'इंटर्नशिप व विद्यार्थी')}</p>
                 <p className="mt-1 font-mono-tabular text-2xl font-bold text-slate-900">
                   {jobsLoading ? '…' : internshipsAll.length}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-blue-700">Student internships →</p>
+                <p className="mt-1 text-[11px] font-medium text-blue-700">{pickLang(lang, 'Student internships →', 'छात्र इंटर्नशिप →', 'विद्यार्थी इंटर्नशिप →')}</p>
               </a>
 
               <a
-                href={routeToUrl({ view: 'careers', tab: 'remote' })}
+                href={routeToUrl({ view: 'careers', tab: 'remote' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -855,15 +861,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 }}
                 className="block rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 cursor-pointer"
               >
-                <p className="text-xs text-slate-500">Remote Eligible</p>
+                <p className="text-xs text-slate-500">{pickLang(lang, 'Remote Eligible', 'रिमोट योग्य', 'रिमोट पात्र')}</p>
                 <p className="mt-1 font-mono-tabular text-2xl font-bold text-slate-900">
                   {jobsLoading ? '…' : remoteAll.length}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-blue-700">Explore remote →</p>
+                <p className="mt-1 text-[11px] font-medium text-blue-700">{pickLang(lang, 'Explore remote →', 'रिमोट भूमिकाएँ देखें →', 'रिमोट संधी पहा →')}</p>
               </a>
 
               <a
-                href={routeToUrl({ view: 'careers', tab: 'fresher' })}
+                href={routeToUrl({ view: 'careers', tab: 'fresher' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -871,15 +877,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 }}
                 className="block rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 cursor-pointer"
               >
-                <p className="text-xs text-slate-500">Fresher / Entry Roles</p>
+                <p className="text-xs text-slate-500">{pickLang(lang, 'Fresher / Entry Roles', 'फ्रेशर / शुरुआती भूमिकाएँ', 'फ्रेशर / सुरुवातीची पदे')}</p>
                 <p className="mt-1 font-mono-tabular text-2xl font-bold text-slate-900">
                   {jobsLoading ? '…' : fresherAndEntryJobs.length}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-blue-700">Student Center →</p>
+                <p className="mt-1 text-[11px] font-medium text-blue-700">{t.careers.tabs.fresher} →</p>
               </a>
 
               <a
-                href={routeToUrl({ view: 'careers', tab: 'scholarships' })}
+                href={routeToUrl({ view: 'careers', tab: 'scholarships' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -887,15 +893,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 }}
                 className="block rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 cursor-pointer"
               >
-                <p className="text-xs text-slate-500">Scholarships &amp; Grants</p>
+                <p className="text-xs text-slate-500">{pickLang(lang, 'Scholarships & Grants', 'छात्रवृत्ति एवं अनुदान', 'शिष्यवृत्ती व अनुदान')}</p>
                 <p className="mt-1 font-mono-tabular text-2xl font-bold text-slate-900">
                   {(scholarshipsData?.items.length ?? 0) + (scholarshipsData?.directory.length ?? 0)}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-blue-700">View scholarships →</p>
+                <p className="mt-1 text-[11px] font-medium text-blue-700">{pickLang(lang, 'View scholarships →', 'छात्रवृत्तियाँ देखें →', 'शिष्यवृत्ती पहा →')}</p>
               </a>
 
               <a
-                href={routeToUrl({ view: 'careers', tab: 'government' })}
+                href={routeToUrl({ view: 'careers', tab: 'government' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -903,11 +909,11 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 }}
                 className="block rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 cursor-pointer"
               >
-                <p className="text-xs text-slate-500">Gov Portals &amp; Notices</p>
+                <p className="text-xs text-slate-500">{pickLang(lang, 'Gov Portals & Notices', 'सरकारी पोर्टल और सूचनाएँ', 'सरकारी पोर्टल व सूचना')}</p>
                 <p className="mt-1 font-mono-tabular text-2xl font-bold text-slate-900">
                   {(govData?.items.length ?? 0) + (govData?.portals.length ?? 0)}
                 </p>
-                <p className="mt-1 text-[11px] font-medium text-blue-700">India &amp; Global Gov →</p>
+                <p className="mt-1 text-[11px] font-medium text-blue-700">{pickLang(lang, 'India & Global Gov →', 'भारत व वैश्विक सरकारी →', 'भारत व जागतिक सरकारी →')}</p>
               </a>
             </section>
 
@@ -916,10 +922,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               <section className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                   <h2 className="font-display text-lg font-bold text-slate-900">
-                    Trending Career Skills Across Active Listings
+                    {pickLang(lang, 'Trending Career Skills Across Active Listings', 'सक्रिय रिक्तियों में प्रमुख करियर कौशल', 'सक्रिय संधींमधील प्रमुख करिअर कौशल्ये')}
                   </h2>
                   <span className="text-xs text-slate-500">
-                    Click any skill to filter jobs immediately
+                    {pickLang(lang, 'Click any skill to filter jobs immediately', 'तुरंत फ़िल्टर करने के लिए किसी भी कौशल पर क्लिक करें', 'तात्काळ फिल्टर करण्यासाठी कोणत्याही कौशल्यावर क्लिक करा')}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -945,10 +951,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="font-display text-lg font-bold text-slate-900">
-                    Personalized For You ({profile.country} · {profile.educationLevel})
+                    {pickLang(lang, 'Personalized For You', 'आपके लिए व्यक्तिगत सुझाव', 'तुमच्यासाठी वैयक्तिकृत')} ({profile.country} · {profile.educationLevel})
                   </h2>
                   <p className="text-xs text-slate-600">
-                    Matched anonymously from your local profile skills ({profile.skills.join(', ') || 'None selected'}).
+                    {pickLang(lang, 'Matched anonymously from your local profile skills:', 'आपकी स्थानीय प्रोफ़ाइल कौशलों के आधार पर मिलान:', 'तुमच्या स्थानिक प्रोफाइल कौशल्यांवर आधारित जुळणी:')} ({profile.skills.join(', ') || pickLang(lang, 'None selected', 'कोई चयनित नहीं', 'कोणतेही निवडलेले नाही')}).
                   </p>
                 </div>
                 <button
@@ -956,14 +962,14 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   onClick={() => setShowPersonalize(true)}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-blue-400 cursor-pointer"
                 >
-                  Edit Profile
+                  {pickLang(lang, 'Edit Profile', 'प्रोफ़ाइल संपादित करें', 'प्रोफाइल संपादित करा')}
                 </button>
               </div>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 text-xs">
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
                   <h3 className="font-bold text-slate-900 uppercase tracking-wider">
-                    Recommended Roles ({personalizedMatches.length})
+                    {pickLang(lang, 'Recommended Roles', 'अनुशंसित भूमिकाएँ', 'शिफारस केलेली पदे')} ({personalizedMatches.length})
                   </h3>
                   {personalizedMatches.slice(0, 3).map((m) => (
                     <div key={m.id} className="border-b border-slate-200 pb-2 last:border-none">
@@ -982,13 +988,13 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     </div>
                   ))}
                   {personalizedMatches.length === 0 && (
-                    <p className="text-slate-500">Loading matching opportunities…</p>
+                    <p className="text-slate-500">{pickLang(lang, 'Loading matching opportunities…', 'मेल खाते अवसर लोड हो रहे हैं…', 'जुळणाऱ्या संधी लोड होत आहेत…')}</p>
                   )}
                 </div>
 
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
                   <h3 className="font-bold text-slate-900 uppercase tracking-wider">
-                    Saved Listings ({profile.savedOpportunities.length}) &amp; Tracked ({profile.applications.length})
+                    {pickLang(lang, 'Saved Listings', 'सहेजी गई सूचियाँ', 'जतन केलेल्या याद्या')} ({profile.savedOpportunities.length}) &amp; {pickLang(lang, 'Tracked', 'ट्रैक किए गए', 'ट्रॅक केलेले')} ({profile.applications.length})
                   </h3>
                   {profile.savedOpportunities.slice(0, 3).map((s) => (
                     <div key={s.id} className="border-b border-slate-200 pb-2 last:border-none flex items-center justify-between gap-2">
@@ -1005,20 +1011,25 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                         onClick={() => handleToggleSaveJob(s)}
                         className="text-slate-400 hover:text-red-600 shrink-0 cursor-pointer"
                       >
-                        Remove
+                        {pickLang(lang, 'Remove', 'हटाएँ', 'काढा')}
                       </button>
                     </div>
                   ))}
                   {profile.savedOpportunities.length === 0 && (
                     <p className="text-slate-500">
-                      Use &ldquo;Save&rdquo; on any job, internship, or scholarship card to bookmark it locally.
+                      {pickLang(
+                        lang,
+                        'Use "Save" on any job, internship, or scholarship card to bookmark it locally.',
+                        'किसी भी नौकरी, इंटर्नशिप या छात्रवृत्ति कार्ड पर "सहेजें" का उपयोग करके स्थानीय रूप से बुकमार्क करें।',
+                        'कोणत्याही नोकरी, इंटर्नशिप किंवा शिष्यवृत्ती कार्डवर "जतन करा" वापरून स्थानिक पातळीवर बुकमार्क करा.'
+                      )}
                     </p>
                   )}
                 </div>
 
                 <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-2">
                   <h3 className="font-bold text-slate-900 uppercase tracking-wider">
-                    Recently Viewed ({profile.recentlyViewed.length})
+                    {pickLang(lang, 'Recently Viewed', 'हाल ही में देखे गए', 'अलीकडे पाहिलेले')} ({profile.recentlyViewed.length})
                   </h3>
                   {profile.recentlyViewed.slice(0, 3).map((r) => (
                     <div key={r.id} className="border-b border-slate-200 pb-2 last:border-none">
@@ -1034,7 +1045,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     </div>
                   ))}
                   {profile.recentlyViewed.length === 0 && (
-                    <p className="text-slate-500">Opened listings will appear here privately.</p>
+                    <p className="text-slate-500">{pickLang(lang, 'Opened listings will appear here privately.', 'देखे गए अवसर यहाँ निजी रूप से दिखाई देंगे।', 'उघडलेल्या संधी येथे खाजगीरित्या दिसतील.')}</p>
                   )}
                 </div>
               </div>
@@ -1045,20 +1056,20 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               <div className="lg:col-span-8 space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-xl font-bold text-slate-900">
-                    Latest Verified Job &amp; Internship Updates
+                    {pickLang(lang, 'Latest Verified Job & Internship Updates', 'नवीनतम सत्यापित नौकरी व इंटर्नशिप अपडेट', 'ताज्या पडताळलेल्या नोकरी व इंटर्नशिप संधी')}
                   </h2>
                   <button
                     type="button"
                     onClick={() => onNavigate({ view: 'careers', tab: 'jobs' })}
                     className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                   >
-                    Open Advanced Search →
+                    {pickLang(lang, 'Open Advanced Search →', 'उन्नत खोज खोलें →', 'प्रगत शोध उघडा →')}
                   </button>
                 </div>
 
                 {jobsLoading ? (
                   <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                    Syncing verified public job boards (Himalayas, Remotive, Arbeitnow, Jobicy, Official Greenhouse &amp; Lever)…
+                    {t.common.loading}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -1084,14 +1095,14 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-display text-base font-bold text-slate-900">
-                      Recently Added Internships
+                      {pickLang(lang, 'Recently Added Internships', 'नवीनतम इंटर्नशिप', 'अलीकडील इंटर्नशिप')}
                     </h3>
                     <button
                       type="button"
                       onClick={() => onNavigate({ view: 'careers', tab: 'internships' })}
                       className="text-xs font-semibold text-blue-700 cursor-pointer"
                     >
-                      All →
+                      {t.common.all} →
                     </button>
                   </div>
                   <div className="space-y-2.5 text-xs">
@@ -1116,14 +1127,14 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-display text-base font-bold text-slate-900">
-                      International Scholarships
+                      {t.careers.tabs.scholarships}
                     </h3>
                     <button
                       type="button"
                       onClick={() => onNavigate({ view: 'careers', tab: 'scholarships' })}
                       className="text-xs font-semibold text-blue-700 cursor-pointer"
                     >
-                      Directory →
+                      {pickLang(lang, 'Directory →', 'निर्देशिका →', 'निर्देशिका →')}
                     </button>
                   </div>
                   <div className="space-y-2.5 text-xs">
@@ -1145,14 +1156,14 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-display text-base font-bold text-slate-900">
-                      Government Portals (India &amp; Global)
+                      {t.careers.highlightTracks.government.title}
                     </h3>
                     <button
                       type="button"
                       onClick={() => onNavigate({ view: 'careers', tab: 'government' })}
                       className="text-xs font-semibold text-blue-700 cursor-pointer"
                     >
-                      All →
+                      {t.common.all} →
                     </button>
                   </div>
                   <div className="space-y-2 text-xs">
@@ -1187,7 +1198,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           <div className="space-y-6">
             {/* Search & Multi-Facet Filter Bar */}
             <section
-              aria-label="Advanced Job Search Filters"
+              aria-label={t.careers.highlightTracks.jobs.title}
               className="rounded-xl border border-slate-200 bg-white p-5 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1195,10 +1206,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   <Filter className="h-4 w-4 text-blue-600" aria-hidden="true" />
                   <h2 className="font-display text-lg font-bold text-slate-900">
                     {activeTab === 'internships'
-                      ? 'Internships & Paid Student Opportunities'
+                      ? t.careers.tabs.internships
                       : activeTab === 'remote'
-                      ? 'Remote & Work From Home Roles (With Explicit Country Scope)'
-                      : 'Advanced Global Opportunity Search'}
+                      ? t.careers.highlightTracks.remote.title
+                      : t.careers.highlightTracks.jobs.title}
                   </h2>
                 </div>
                 <button
@@ -1206,7 +1217,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   onClick={resetSearchFilters}
                   className="text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
                 >
-                  Reset All Filters
+                  {pickLang(lang, 'Reset All Filters', 'सभी फ़िल्टर रीसेट करें', 'सर्व फिल्टर रीसेट करा')}
                 </button>
               </div>
 
@@ -1217,18 +1228,18 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     type="text"
                     value={queryText}
                     onChange={(e) => setQueryText(e.target.value)}
-                    placeholder="Search job title, skill (Python, React), or company…"
+                    placeholder={t.careers.searchPlaceholder}
                     className="w-full rounded-lg border border-slate-300 pl-9 pr-3 py-2 text-sm"
                   />
                 </div>
 
                 <select
-                  aria-label="Filter by Country"
+                  aria-label={t.careers.countryFilterLabel}
                   value={countryFilter}
                   onChange={(e) => setCountryFilter(e.target.value)}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="All">All Countries</option>
+                  <option value="All">{pickLang(lang, 'All Countries', 'सभी देश', 'सर्व देश')}</option>
                   {COUNTRY_OPTIONS.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -1238,79 +1249,79 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
 
                 <input
                   type="text"
-                  aria-label="Filter by City"
+                  aria-label={pickLang(lang, 'Filter by City', 'शहर द्वारा फ़िल्टर', 'शहरानुसार फिल्टर')}
                   value={cityFilter}
                   onChange={(e) => setCityFilter(e.target.value)}
-                  placeholder="City (e.g., London, Bengaluru, Berlin)"
+                  placeholder={pickLang(lang, 'City (e.g., London, Bengaluru, Berlin)', 'शहर (जैसे, बेंगलुरु, लंदन, बर्लिन)', 'शहर (उदा. बेंगळुरू, पुणे, लंडन)')}
                   className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 text-xs">
                 <select
-                  aria-label="Employment Type"
+                  aria-label={pickLang(lang, 'Employment Type', 'रोज़गार प्रकार', 'रोजगाराचा प्रकार')}
                   value={employmentFilter}
                   onChange={(e) => setEmploymentFilter(e.target.value)}
                   className="rounded-lg border border-slate-300 px-2.5 py-2"
                 >
-                  {EMPLOYMENT_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t === 'All' ? 'All Employment Types' : t}
+                  {EMPLOYMENT_TYPES.map((tOpt) => (
+                    <option key={tOpt} value={tOpt}>
+                      {tOpt === 'All' ? pickLang(lang, 'All Employment Types', 'सभी रोज़गार प्रकार', 'सर्व रोजगार प्रकार') : tOpt}
                     </option>
                   ))}
                 </select>
 
                 <select
-                  aria-label="Work Mode"
+                  aria-label={t.careers.modeFilterLabel}
                   value={workModeFilter}
                   onChange={(e) => setWorkModeFilter(e.target.value)}
                   className="rounded-lg border border-slate-300 px-2.5 py-2"
                 >
                   {WORK_MODES.map((m) => (
                     <option key={m} value={m}>
-                      {m === 'All' ? 'All Work Modes' : m}
+                      {m === 'All' ? pickLang(lang, 'All Work Modes', 'सभी कार्य मोड', 'सर्व कामाचे प्रकार') : m}
                     </option>
                   ))}
                 </select>
 
                 <select
-                  aria-label="Experience Level"
+                  aria-label={t.careers.experienceFilterLabel}
                   value={experienceFilter}
                   onChange={(e) => setExperienceFilter(e.target.value)}
                   className="rounded-lg border border-slate-300 px-2.5 py-2"
                 >
-                  {EXPERIENCE_LEVELS.map((e) => (
-                    <option key={e} value={e}>
-                      {e === 'All' ? 'All Experience Levels' : e}
+                  {EXPERIENCE_LEVELS.map((eOpt) => (
+                    <option key={eOpt} value={eOpt}>
+                      {eOpt === 'All' ? pickLang(lang, 'All Experience Levels', 'सभी अनुभव स्तर', 'सर्व अनुभव स्तर') : eOpt}
                     </option>
                   ))}
                 </select>
 
                 <select
-                  aria-label="Date Posted"
+                  aria-label={pickLang(lang, 'Date Posted', 'प्रकाशन तिथि', 'प्रकाशन तारीख')}
                   value={postedWithin}
                   onChange={(e) => setPostedWithin(e.target.value)}
                   className="rounded-lg border border-slate-300 px-2.5 py-2"
                 >
-                  <option value="all">Any Date Posted</option>
-                  <option value="24h">Last 24 hours</option>
-                  <option value="3d">Last 3 days</option>
-                  <option value="7d">Last 7 days</option>
-                  <option value="30d">Last 30 days</option>
+                  <option value="all">{pickLang(lang, 'Any Date Posted', 'कोई भी तिथि', 'कोणतीही तारीख')}</option>
+                  <option value="24h">{pickLang(lang, 'Last 24 hours', 'पिछले 24 घंटे', 'मागील २४ तास')}</option>
+                  <option value="3d">{pickLang(lang, 'Last 3 days', 'पिछले 3 दिन', 'मागील ३ दिवस')}</option>
+                  <option value="7d">{pickLang(lang, 'Last 7 days', 'पिछले 7 दिन', 'मागील ७ दिवस')}</option>
+                  <option value="30d">{pickLang(lang, 'Last 30 days', 'पिछले 30 दिन', 'मागील ३० दिवस')}</option>
                 </select>
 
                 <select
-                  aria-label="Sort Opportunities"
+                  aria-label={pickLang(lang, 'Sort Opportunities', 'क्रमबद्ध करें', 'क्रमवारी')}
                   value={sortBy}
                   onChange={(e) =>
                     setSortBy(e.target.value as 'newest' | 'relevant' | 'salary-desc' | 'salary-asc')
                   }
                   className="rounded-lg border border-slate-300 px-2.5 py-2"
                 >
-                  <option value="newest">Sort: Newest first</option>
-                  <option value="relevant">Sort: Relevant</option>
-                  <option value="salary-desc">Sort: Salary highest</option>
-                  <option value="salary-asc">Sort: Salary lowest</option>
+                  <option value="newest">{pickLang(lang, 'Sort: Newest first', 'नवीनतम पहले', 'नवीनतम प्रथम')}</option>
+                  <option value="relevant">{pickLang(lang, 'Sort: Relevant', 'सबसे प्रासंगिक', 'सर्वात सुसंगत')}</option>
+                  <option value="salary-desc">{pickLang(lang, 'Sort: Salary highest', 'अधिकतम वेतन', 'कमाल पगार')}</option>
+                  <option value="salary-asc">{pickLang(lang, 'Sort: Salary lowest', 'न्यूनतम वेतन', 'किमान पगार')}</option>
                 </select>
 
                 <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-2.5 py-2 cursor-pointer">
@@ -1320,7 +1331,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     onChange={(e) => setSalaryOnly(e.target.checked)}
                     className="h-3.5 w-3.5 accent-blue-600"
                   />
-                  <span className="font-medium text-slate-700">Disclosed Salary Only</span>
+                  <span className="font-medium text-slate-700">{pickLang(lang, 'Disclosed Salary Only', 'केवल घोषित वेतन', 'फक्त जाहीर पगार')}</span>
                 </label>
               </div>
             </section>
@@ -1328,31 +1339,37 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
             {/* Results Counter */}
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
               <span>
-                Showing <strong className="text-slate-900">{Math.min(visibleLimit, filteredJobs.length)}</strong>{' '}
-                of <strong className="text-slate-900">{filteredJobs.length}</strong> verified matching opportunities
+                <strong className="text-slate-900">{Math.min(visibleLimit, filteredJobs.length)}</strong>{' '}
+                / <strong className="text-slate-900">{filteredJobs.length}</strong>{' '}
+                {pickLang(lang, 'verified matching opportunities', 'सत्यापित मिलान अवसर', 'पडताळलेल्या जुळणाऱ्या संधी')}
               </span>
-              <span>Times shown in {profile.timezone}</span>
+              <span>{profile.timezone}</span>
             </div>
 
             {/* Listing Feed */}
             {jobsLoading ? (
               <div className="rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-                Fetching verified listings across free providers…
+                {t.common.loading}
               </div>
             ) : filteredJobs.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-8 text-center space-y-2">
                 <p className="font-semibold text-slate-900">
-                  No verified listings match the active filters.
+                  {t.careers.noResults}
                 </p>
                 <p className="text-xs text-slate-600">
-                  We never fabricate sample vacancies when a specific filter combination has zero live matches.
+                  {pickLang(
+                    lang,
+                    'We never fabricate sample vacancies when a specific filter combination has zero live matches.',
+                    'शून्य परिणाम होने पर हम कभी भी नकली रिक्तियाँ नहीं बनाते हैं।',
+                    'शून्य निकाल असताना आम्ही कधीही बनावट रिक्त पदे तयार करत नाही.'
+                  )}
                 </p>
                 <button
                   type="button"
                   onClick={resetSearchFilters}
                   className="mt-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white cursor-pointer"
                 >
-                  Clear Filters
+                  {t.common.clear}
                 </button>
               </div>
             ) : (
@@ -1377,7 +1394,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                       onClick={() => setVisibleLimit((v) => v + 18)}
                       className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-xs font-semibold text-slate-800 hover:border-blue-500 cursor-pointer"
                     >
-                      Load More ({filteredJobs.length - visibleLimit} remaining)
+                      {pickLang(lang, 'Load More', 'और लोड करें', 'अधिक लोड करा')} ({filteredJobs.length - visibleLimit})
                     </button>
                   </div>
                 )}
@@ -1393,18 +1410,17 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           <div className="space-y-6">
             <section className="rounded-xl border border-slate-200 bg-white p-6">
               <h2 className="font-display text-2xl font-bold text-slate-900">
-                Student Opportunity Center (No Prior Experience Required / Entry Pathways)
+                {t.careers.highlightTracks.fresher.title}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Twelve curated pathways prioritizing zero-experience, student, apprentice, graduate, scholarship,
-                fellowship, research, certification, competition, and entry-level public sector tracks.
+                {t.careers.highlightTracks.fresher.subtitle}
               </p>
 
               {/* A–L 12-Section Quick Jump Grid */}
               <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                 {[
                   {
-                    code: 'A. Fresher Jobs',
+                    code: pickLang(lang, 'A. Fresher Jobs', 'A. फ्रेशर नौकरियाँ', 'A. फ्रेशर नोकऱ्या'),
                     count: allJobs.filter((j) => j.experienceLevel === 'Fresher' || j.experienceLevel === 'No experience' || j.experienceLevel === 'Entry-level').length,
                     action: () => {
                       setExperienceFilter('Entry-level');
@@ -1412,12 +1428,12 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     },
                   },
                   {
-                    code: 'B. Student Internships',
+                    code: pickLang(lang, 'B. Student Internships', 'B. छात्र इंटर्नशिप', 'B. विद्यार्थी इंटर्नशिप'),
                     count: internshipsAll.length,
                     action: () => onNavigate({ view: 'careers', tab: 'internships' }),
                   },
                   {
-                    code: 'C. Paid Internships',
+                    code: pickLang(lang, 'C. Paid Internships', 'C. सवैतनिक इंटर्नशिप', 'C. सवेतन इंटर्नशिप'),
                     count: internshipsAll.filter((j) => j.isPaidInternship).length,
                     action: () => {
                       setEmploymentFilter('Internship');
@@ -1426,7 +1442,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     },
                   },
                   {
-                    code: 'D. Remote Internships',
+                    code: pickLang(lang, 'D. Remote Internships', 'D. रिमोट इंटर्नशिप', 'D. रिमोट इंटर्नशिप'),
                     count: internshipsAll.filter((j) => j.remoteEligible).length,
                     action: () => {
                       setEmploymentFilter('Internship');
@@ -1435,7 +1451,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     },
                   },
                   {
-                    code: 'E. Graduate Programmes',
+                    code: pickLang(lang, 'E. Graduate Programmes', 'E. ग्रेजुएट प्रोग्राम', 'E. पदवीधर कार्यक्रम'),
                     count: allJobs.filter((j) => j.employmentType === 'Graduate programme').length,
                     action: () => {
                       setEmploymentFilter('Graduate programme');
@@ -1443,7 +1459,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     },
                   },
                   {
-                    code: 'F. Apprenticeships',
+                    code: pickLang(lang, 'F. Apprenticeships', 'F. अप्रेंटिसशिप', 'F. शिकाऊ उमेदवारी'),
                     count: allJobs.filter((j) => j.employmentType === 'Apprenticeship').length,
                     action: () => {
                       setEmploymentFilter('Apprenticeship');
@@ -1451,32 +1467,32 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     },
                   },
                   {
-                    code: 'G. Scholarships',
+                    code: pickLang(lang, 'G. Scholarships', 'G. छात्रवृत्तियाँ', 'G. शिष्यवृत्ती'),
                     count: scholarshipsData?.directory.length ?? 0,
                     action: () => onNavigate({ view: 'careers', tab: 'scholarships' }),
                   },
                   {
-                    code: 'H. Fellowships',
+                    code: pickLang(lang, 'H. Fellowships', 'H. फ़ेलोशिप', 'H. फेलोशिप'),
                     count: (scholarshipsData?.items.length ?? 0) + studentCerts.filter((c) => c.kind === 'Fellowship & Open Learning').length,
                     action: () => onNavigate({ view: 'careers', tab: 'scholarships' }),
                   },
                   {
-                    code: 'I. Research Opportunities',
+                    code: pickLang(lang, 'I. Research Opportunities', 'I. शोध अवसर', 'I. संशोधन संधी'),
                     count: scholarshipsData?.items.filter((s) => s.sourceName.includes('NSF') || s.sourceName.includes('UKRI')).length ?? 0,
                     action: () => onNavigate({ view: 'careers', tab: 'scholarships' }),
                   },
                   {
-                    code: 'J. Free Certifications',
+                    code: pickLang(lang, 'J. Free Certifications', 'J. मुफ़्त प्रमाणपत्र', 'J. मोफत प्रमाणपत्रे'),
                     count: studentCerts.filter((c) => c.kind === 'Free Certification').length,
                     action: () => document.getElementById('student-certs-anchor')?.scrollIntoView({ behavior: 'smooth' }),
                   },
                   {
-                    code: 'K. Student Competitions',
+                    code: pickLang(lang, 'K. Student Competitions', 'K. छात्र प्रतियोगिताएँ', 'K. विद्यार्थी स्पर्धा'),
                     count: studentCerts.filter((c) => c.kind === 'Student Competition').length,
                     action: () => document.getElementById('student-certs-anchor')?.scrollIntoView({ behavior: 'smooth' }),
                   },
                   {
-                    code: 'L. Entry-Level Government Jobs',
+                    code: pickLang(lang, 'L. Entry-Level Government Jobs', 'L. शुरुआती सरकारी नौकरियाँ', 'L. सुरुवातीच्या सरकारी नोकऱ्या'),
                     count: (govData?.items.length ?? 0) + (govData?.portals.length ?? 0),
                     action: () => onNavigate({ view: 'careers', tab: 'government' }),
                   },
@@ -1489,7 +1505,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                   >
                     <p className="font-bold text-slate-900">{box.code}</p>
                     <p className="mt-1 font-mono-tabular text-blue-700 font-semibold">
-                      {box.count} active / verified →
+                      {box.count} {pickLang(lang, 'active / verified →', 'सक्रिय / सत्यापित →', 'सक्रिय / पडताळलेले →')}
                     </p>
                   </button>
                 ))}
@@ -1499,7 +1515,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
             {/* Live Entry-Level, Internships & Graduate Roles */}
             <section className="space-y-4">
               <h3 className="font-display text-xl font-bold text-slate-900">
-                Live Student, Fresher, Internship &amp; Graduate Openings ({fresherAndEntryJobs.length})
+                {pickLang(lang, 'Live Student, Fresher, Internship & Graduate Openings', 'लाइव छात्र, फ्रेशर व इंटर्नशिप अवसर', 'थेट विद्यार्थी, फ्रेशर व इंटर्नशिप संधी')} ({fresherAndEntryJobs.length})
               </h3>
               {fresherAndEntryJobs.slice(0, 12).map((job) => (
                 <JobListingCard
@@ -1522,7 +1538,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               className="rounded-xl border border-slate-200 bg-white p-6 space-y-4"
             >
               <h3 className="font-display text-xl font-bold text-slate-900">
-                Free Certifications, Student Competitions &amp; Open Fellowships
+                {pickLang(lang, 'Free Certifications, Student Competitions & Open Fellowships', 'मुफ़्त प्रमाणपत्र, छात्र प्रतियोगिताएँ और ओपन फ़ेलोशिप', 'मोफत प्रमाणपत्रे, विद्यार्थी स्पर्धा आणि ओपन फेलोशिप')}
               </h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {studentCerts.map((prog) => (
@@ -1537,7 +1553,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     </div>
                     <h4 className="font-display text-base font-bold text-slate-900">{prog.title}</h4>
                     <p className="text-xs text-slate-600">
-                      {prog.provider} · Eligible: {prog.eligibleAudience}
+                      {prog.provider} · {prog.eligibleAudience}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {prog.skills.map((s) => (
@@ -1555,7 +1571,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline pt-1"
                     >
-                      <span>Visit Official Programme</span>
+                      <span>{pickLang(lang, 'Visit Official Programme', 'आधिकारिक कार्यक्रम देखें', 'अधिकृत कार्यक्रम पहा')}</span>
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </a>
                   </div>
@@ -1572,11 +1588,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           <div className="space-y-6">
             <section className="rounded-xl border border-slate-200 bg-white p-6">
               <h2 className="font-display text-2xl font-bold text-slate-900">
-                International Scholarship &amp; Research Funding Discovery
+                {t.careers.highlightTracks.scholarships.title}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Verified government &amp; university scholarship programmes paired with live funding feeds
-                from U.S. NSF, UKRI, and Scholars4Dev. Deadlines and amounts are never invented.
+                {t.careers.highlightTracks.scholarships.subtitle}
               </p>
 
               <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -1599,15 +1614,15 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                       <p className="text-xs text-slate-600 leading-relaxed">{sch.fundingDetails}</p>
                       <dl className="text-xs space-y-1 pt-1 border-t border-slate-100">
                         <div>
-                          <dt className="font-semibold text-slate-700 inline">Eligible Countries: </dt>
+                          <dt className="font-semibold text-slate-700 inline">{pickLang(lang, 'Eligible Countries:', 'योग्य देश:', 'पात्र देश:')} </dt>
                           <dd className="inline text-slate-600">{sch.eligibleCountries}</dd>
                         </div>
                         <div>
-                          <dt className="font-semibold text-slate-700 inline">Eligibility: </dt>
+                          <dt className="font-semibold text-slate-700 inline">{pickLang(lang, 'Eligibility:', 'योग्यता:', 'पात्रता:')} </dt>
                           <dd className="inline text-slate-600">{sch.eligibilitySummary}</dd>
                         </div>
                         <div>
-                          <dt className="font-semibold text-slate-700 inline">Deadline Cycle: </dt>
+                          <dt className="font-semibold text-slate-700 inline">{pickLang(lang, 'Deadline Cycle:', 'समय-सीमा:', 'अंतिम मुदत चक्र:')} </dt>
                           <dd className="inline text-slate-600">{sch.deadlineNote}</dd>
                         </div>
                       </dl>
@@ -1615,7 +1630,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
 
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
                       <span className="text-slate-500">
-                        Verified {sch.lastVerifiedAt.slice(0, 10)}
+                        {sch.lastVerifiedAt.slice(0, 10)}
                       </span>
                       <a
                         href={sch.officialUrl}
@@ -1623,7 +1638,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg bg-[#0b1324] px-3 py-1.5 font-semibold text-white hover:bg-blue-600"
                       >
-                        <span>Official Application</span>
+                        <span>{t.careers.openApplyLink}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
                     </div>
@@ -1635,7 +1650,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
             {/* Live Scholarship & Research RSS Feed */}
             <section className="space-y-4">
               <h3 className="font-display text-xl font-bold text-slate-900">
-                Live Research Grants &amp; Scholarship Announcements ({scholarshipsData?.items.length ?? 0})
+                {pickLang(lang, 'Live Research Grants & Scholarship Announcements', 'लाइव शोध अनुदान व छात्रवृत्ति सूचनाएँ', 'थेट संशोधन अनुदान व शिष्यवृत्ती घोषणा')} ({scholarshipsData?.items.length ?? 0})
               </h3>
               {(scholarshipsData?.items ?? []).map((item) => (
                 <JobListingCard
@@ -1660,12 +1675,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
           <div className="space-y-6">
             <section className="rounded-xl border border-slate-200 bg-white p-6">
               <h2 className="font-display text-2xl font-bold text-slate-900">
-                Country-Specific Official Government Recruitment Portals
+                {t.careers.highlightTracks.government.title}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
-                Direct verified links to official civil service, defence, banking, and public sector
-                commissions across India, USA, UK, Canada, Australia, Germany, Singapore, UAE, and Japan.
-                We never scrape protected government sites or fabricate exam dates.
+                {t.careers.highlightTracks.government.subtitle}
               </p>
 
               <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1677,10 +1690,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     <div className="flex items-center justify-between text-xs">
                       <span className="inline-flex items-center gap-1 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800">
                         <Building2 className="h-3.5 w-3.5" />
-                        <span>Official source · {portal.country}</span>
+                        <span>{t.common.originalPublisher} · {portal.country}</span>
                       </span>
                       <span className="text-slate-500">
-                        Verified {portal.lastVerifiedAt.slice(0, 10)}
+                        {portal.lastVerifiedAt.slice(0, 10)}
                       </span>
                     </div>
 
@@ -1691,10 +1704,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                     <p className="text-xs text-slate-700">{portal.focus}</p>
                     <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
                       <p>
-                        <strong>Qualification:</strong> {portal.qualificationNote}
+                        <strong>{pickLang(lang, 'Qualification:', 'योग्यता:', 'पात्रता:')}</strong> {portal.qualificationNote}
                       </p>
                       <p>
-                        <strong>Age Criteria:</strong> {portal.ageNote}
+                        <strong>{pickLang(lang, 'Age Criteria:', 'आयु सीमा:', 'वयोमर्यादा:')}</strong> {portal.ageNote}
                       </p>
                       <p className="text-[11px] text-slate-500">{portal.feedNote}</p>
                     </div>
@@ -1706,7 +1719,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg bg-[#0b1324] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600"
                       >
-                        <span>Official Notifications</span>
+                        <span>{pickLang(lang, 'Official Notifications', 'आधिकारिक अधिसूचनाएँ', 'अधिकृत अधिसूचना')}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
                       <a
@@ -1715,7 +1728,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:border-blue-400"
                       >
-                        <span>Application Portal</span>
+                        <span>{pickLang(lang, 'Application Portal', 'आवेदन पोर्टल', 'अर्ज पोर्टल')}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
                     </div>
@@ -1726,7 +1739,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
 
             <section className="space-y-4">
               <h3 className="font-display text-xl font-bold text-slate-900">
-                Live Public Sector &amp; Government Notices ({govData?.items.length ?? 0})
+                {pickLang(lang, 'Live Public Sector & Government Notices', 'लाइव सार्वजनिक क्षेत्र व सरकारी सूचनाएँ', 'थेट सार्वजनिक क्षेत्र व सरकारी सूचना')} ({govData?.items.length ?? 0})
               </h3>
               {(govData?.items ?? []).map((item) => (
                 <JobListingCard
@@ -1750,9 +1763,9 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
         {activeTab === 'tools' && (
           <CareerToolsSuite
             activeTool={activeTool}
-            onSelectTool={(t) => {
-              setActiveTool(t);
-              onNavigate({ view: 'careers', tab: 'tools', toolId: t });
+            onSelectTool={(tTool) => {
+              setActiveTool(tTool);
+              onNavigate({ view: 'careers', tab: 'tools', toolId: tTool });
             }}
             applications={profile.applications}
             onSaveApplications={(nextApps) =>
@@ -1765,7 +1778,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
             SHARED FOOTER PANELS: FRESHNESS TELEMETRY & STUDENT SAFETY
            ============================================================ */}
         <section
-          aria-label="Provider Data Freshness and Student Safety Monitor"
+          aria-label={pickLang(lang, 'Provider Data Freshness and Student Safety Monitor', 'डेटा ताज़गी व छात्र सुरक्षा मॉनिटर', 'डेटा अद्ययावतपणा व विद्यार्थी सुरक्षा')}
           className="rounded-xl border border-slate-200 bg-white p-6 space-y-6"
         >
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -1773,48 +1786,47 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
             <div className="lg:col-span-7 space-y-4">
               <div>
                 <h2 className="font-display text-lg font-bold text-slate-900">
-                  Provider Data Freshness &amp; Quality Integrity Monitor
+                  {pickLang(lang, 'Provider Data Freshness & Quality Integrity Monitor', 'डेटा ताज़गी एवं प्रदाता गुणवत्ता जाँच', 'प्रदाता डेटा ताजेपणा व गुणवत्ता निरीक्षण')}
                 </h2>
                 <p className="text-xs text-slate-600">
-                  Scheduled caches respect each provider&apos;s rate limit (hourly or 6-hour syncs are never
-                  labeled real-time). Automated checks remove duplicates, broken links, and expired deadlines.
+                  {t.careers.externalNotice}
                 </p>
               </div>
 
               {jobsData && (
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 text-xs">
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-slate-500 block">Raw Fetched</span>
+                    <span className="text-slate-500 block">{pickLang(lang, 'Raw Fetched', 'प्राप्त कुल सूचियाँ', 'एकूण प्राप्त नोंदी')}</span>
                     <span className="font-mono-tabular font-bold text-slate-900">
                       {jobsData.metrics.totalRawFetched}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-slate-500 block">Duplicates Removed</span>
+                    <span className="text-slate-500 block">{pickLang(lang, 'Duplicates Removed', 'दोहराव हटाए गए', 'डुप्लिकेट काढले')}</span>
                     <span className="font-mono-tabular font-bold text-slate-900">
                       {jobsData.metrics.duplicatesRemoved}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-slate-500 block">Expired / Broken Filtered</span>
+                    <span className="text-slate-500 block">{pickLang(lang, 'Expired / Broken Filtered', 'समाप्त / टूटे लिंक फ़िल्टर', 'कालबाह्य / तुटलेले दुवे वगळले')}</span>
                     <span className="font-mono-tabular font-bold text-slate-900">
                       {jobsData.metrics.expiredFiltered + jobsData.metrics.brokenLinksFiltered}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-slate-500 block">Suspicious Flagged</span>
+                    <span className="text-slate-500 block">{pickLang(lang, 'Suspicious Flagged', 'संदिग्ध चिह्नित', 'संशयास्पद चिन्हांकित')}</span>
                     <span className="font-mono-tabular font-bold text-red-700">
                       {jobsData.metrics.suspiciousFlagged}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-slate-500 block">Salary Not Disclosed</span>
+                    <span className="text-slate-500 block">{pickLang(lang, 'Salary Not Disclosed', 'अघोषित वेतन', 'अघोषित पगार')}</span>
                     <span className="font-mono-tabular font-bold text-slate-700">
                       {jobsData.metrics.missingSalaryCount}
                     </span>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-                    <span className="text-slate-500 block">User Reported Locally</span>
+                    <span className="text-slate-500 block">{pickLang(lang, 'User Reported Locally', 'स्थानीय रूप से रिपोर्ट किए गए', 'स्थानिक पातळीवर नोंदवलेले')}</span>
                     <span className="font-mono-tabular font-bold text-amber-800">
                       {profile.reportedListings.length}
                     </span>
@@ -1826,10 +1838,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500">
-                      <th className="py-2 pr-3 font-semibold">Provider</th>
-                      <th className="py-2 pr-3 font-semibold">Cadence</th>
-                      <th className="py-2 pr-3 font-semibold">Last Sync</th>
-                      <th className="py-2 font-semibold">Status</th>
+                      <th className="py-2 pr-3 font-semibold">{pickLang(lang, 'Provider', 'प्रदाता', 'प्रदाता')}</th>
+                      <th className="py-2 pr-3 font-semibold">{pickLang(lang, 'Cadence', 'अंतराल', 'वेळ')}</th>
+                      <th className="py-2 pr-3 font-semibold">{pickLang(lang, 'Last Sync', 'अंतिम सिंक', 'शेवटचे सिंक')}</th>
+                      <th className="py-2 font-semibold">{pickLang(lang, 'Status', 'स्थिति', 'स्थिती')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -1847,7 +1859,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                         </td>
                         <td className="py-2 pr-3 text-slate-600">{p.cadenceLabel}</td>
                         <td className="py-2 pr-3 font-mono-tabular text-slate-600">
-                          {p.lastSyncAt ? formatRelativeTime(p.lastSyncAt) : '—'}
+                          {p.lastSyncAt ? formatRelativeTime(p.lastSyncAt, Date.now(), lang) : '—'}
                         </td>
                         <td className="py-2">
                           <span
@@ -1874,38 +1886,51 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               <div className="flex items-center gap-2 text-amber-950">
                 <ShieldCheck className="h-5 w-5 text-amber-700" aria-hidden="true" />
                 <h2 className="font-display text-base font-bold">
-                  Student Safety &amp; Anti-Scam Protection
+                  {pickLang(lang, 'Student Safety & Anti-Scam Protection', 'छात्र सुरक्षा और धोखाधड़ी-रोधी सुरक्षा', 'विद्यार्थी सुरक्षा व फसवणूक-प्रतिबंधक कवच')}
                 </h2>
               </div>
               <ul className="space-y-2 text-xs text-amber-950/90 leading-relaxed">
                 <li className="flex items-start gap-2">
                   <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-700" />
                   <span>
-                    <strong>Zero Registration or Training Fees:</strong> Legitimate employers, internships,
-                    and government portals (except nominal statutory govt exam fees) never demand deposits
-                    or paid training before hiring.
+                    <strong>{pickLang(lang, 'Zero Registration or Training Fees:', 'कोई पंजीकरण या प्रशिक्षण शुल्क नहीं:', 'नोंदणी किंवा प्रशिक्षण शुल्क नाही:')}</strong>{' '}
+                    {pickLang(
+                      lang,
+                      'Legitimate employers, internships, and government portals (except nominal statutory govt exam fees) never demand deposits or paid training before hiring.',
+                      'वैध नियोक्ता, इंटर्नशिप और सरकारी पोर्टल (वैधानिक सरकारी परीक्षा शुल्क को छोड़कर) नियुक्ति से पहले कभी जमा राशि या सशुल्क प्रशिक्षण नहीं माँगते।',
+                      'अधिकृत नियोक्ते, इंटर्नशिप आणि सरकारी पोर्टल (वैधानिक सरकारी परीक्षा शुल्क वगळता) भरतीपूर्वी कधीही ठेव रक्कम किंवा सशुल्क प्रशिक्षण मागत नाहीत.'
+                    )}
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700" />
                   <span>
-                    <strong>Never Share Sensitive IDs:</strong> TRENDVERSE never asks for Aadhaar, passport
-                    numbers, bank account details, OTPs, or passwords.
+                    <strong>{pickLang(lang, 'Never Share Sensitive IDs:', 'संवेदनशील पहचान पत्र साझा न करें:', 'संवेदनशील ओळखपत्रे शेअर करू नका:')}</strong>{' '}
+                    {pickLang(
+                      lang,
+                      'TRENDVERSE never asks for Aadhaar, passport numbers, bank account details, OTPs, or passwords.',
+                      'TRENDVERSE कभी आधार, पासपोर्ट नंबर, बैंक खाता विवरण, OTP या पासवर्ड नहीं माँगता।',
+                      'TRENDVERSE कधीही आधार, पासपोर्ट क्रमांक, बँक खाते तपशील, OTP किंवा पासवर्ड मागत नाही.'
+                    )}
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
                   <span>
-                    <strong>Transparent Source Labels:</strong> Every listing clearly states whether it comes
-                    from an <em>Official source</em> or <em>Third-party listing</em>. Use the{' '}
-                    <strong>Report</strong> button on any card to flag broken links or suspicious terms.
+                    <strong>{pickLang(lang, 'Transparent Source Labels:', 'पारदर्शी स्रोत लेबल:', 'पारदर्शक स्रोत लेबले:')}</strong>{' '}
+                    {pickLang(
+                      lang,
+                      'Every listing clearly states whether it comes from an official source or third-party listing. Use the Report button to flag broken links or suspicious terms.',
+                      'प्रत्येक अवसर स्पष्ट रूप से बताता है कि वह आधिकारिक स्रोत से है या तृतीय-पक्ष सूची से। संदिग्ध शर्तों के लिए रिपोर्ट बटन का उपयोग करें।',
+                      'प्रत्येक संधी अधिकृत स्रोताची आहे की तृतीय-पक्ष सूचीची हे स्पष्टपणे दर्शविले जाते. संशयास्पद अटींसाठी रिपोर्ट बटण वापरा.'
+                    )}
                   </span>
                 </li>
               </ul>
 
               {profile.reportedListings.length > 0 && (
                 <div className="pt-2 border-t border-amber-200 text-xs">
-                  <p className="font-semibold text-amber-950">Your Flagged Reports:</p>
+                  <p className="font-semibold text-amber-950">{pickLang(lang, 'Your Flagged Reports:', 'आपकी चिह्नित रिपोर्ट:', 'तुम्ही नोंदवलेले अहवाल:')}</p>
                   <ul className="mt-1 space-y-1 text-amber-900">
                     {profile.reportedListings.slice(0, 3).map((rep) => (
                       <li key={rep.opportunityId}>

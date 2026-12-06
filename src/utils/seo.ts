@@ -1,6 +1,13 @@
-import { Article, CategoryInfo, PolicyPageId } from '../types/editorial';
-import { FOUNDER_BRAND_IDENTITY, POLICY_SEO_META } from '../data/brandIdentity';
-import { getCanonicalOrigin } from './routes';
+import { Article, CategoryInfo, PolicyPageId, ToolId } from '../types/editorial';
+import { FOUNDER_BRAND_IDENTITY } from '../data/brandIdentity';
+import { getLocalizedCategory, getLocalizedPolicyPage } from '../data/localizedContent';
+import { getCanonicalOrigin, localizePath } from './routes';
+import {
+  getLoadedDictionary,
+  LANGUAGE_META,
+  LanguageCode,
+  SUPPORTED_LANGUAGES,
+} from '../i18n/index';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string): void {
   let el = document.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
@@ -17,11 +24,15 @@ function removeMeta(attr: 'name' | 'property', key: string): void {
   if (el) el.remove();
 }
 
-export function upsertRobots(content = 'index, follow, max-image-preview:large'): void {
-  const hasSearchQuery =
+function hasSearchQueryParam(): boolean {
+  return (
     typeof window !== 'undefined' &&
-    /(^\?|&)(q|query|s)=/i.test(window.location.search || '');
-  upsertMeta('name', 'robots', hasSearchQuery ? 'noindex, follow' : content);
+    /(^\?|&)(q|query|s)=/i.test(window.location.search || '')
+  );
+}
+
+export function upsertRobots(content = 'index, follow, max-image-preview:large'): void {
+  upsertMeta('name', 'robots', hasSearchQueryParam() ? 'noindex, follow' : content);
 }
 
 function upsertCanonical(url: string): void {
@@ -37,6 +48,44 @@ function upsertCanonical(url: string): void {
 function removeCanonical(): void {
   const link = document.querySelector('link[rel="canonical"]');
   if (link) link.remove();
+}
+
+function removeHreflangLinks(): void {
+  document.querySelectorAll('link[rel="alternate"][hreflang]').forEach((el) => el.remove());
+}
+
+function upsertHreflangLinks(origin: string, cleanBasePath: string): void {
+  removeHreflangLinks();
+  if (hasSearchQueryParam()) return;
+
+  const enUrl = `${origin}${localizePath(cleanBasePath, 'en')}`;
+  const alternates: Array<{ hreflang: string; href: string }> = [
+    { hreflang: 'en', href: enUrl },
+    { hreflang: 'hi', href: `${origin}${localizePath(cleanBasePath, 'hi')}` },
+    { hreflang: 'mr', href: `${origin}${localizePath(cleanBasePath, 'mr')}` },
+    { hreflang: 'x-default', href: enUrl },
+  ];
+
+  for (const alt of alternates) {
+    const link = document.createElement('link');
+    link.setAttribute('rel', 'alternate');
+    link.setAttribute('hreflang', alt.hreflang);
+    link.setAttribute('href', alt.href);
+    document.head.appendChild(link);
+  }
+}
+
+function syncAlternateOgLocales(lang: LanguageCode, includeAlternates: boolean): void {
+  document.querySelectorAll('meta[property="og:locale:alternate"]').forEach((el) => el.remove());
+  if (!includeAlternates || hasSearchQueryParam()) return;
+
+  for (const other of SUPPORTED_LANGUAGES) {
+    if (other === lang) continue;
+    const meta = document.createElement('meta');
+    meta.setAttribute('property', 'og:locale:alternate');
+    meta.setAttribute('content', LANGUAGE_META[other].ogLocale);
+    document.head.appendChild(meta);
+  }
 }
 
 function truncateWordBoundary(text: string, maxLen = 158): string {
@@ -69,14 +118,19 @@ function applySharedSocialTags(opts: {
   description: string;
   url: string;
   ogType: 'website' | 'article';
+  lang?: LanguageCode;
+  includeAlternateLocales?: boolean;
   author?: string;
   imageUrl?: string;
   publishedTime?: string;
   modifiedTime?: string;
   articleSection?: string;
 }): void {
+  const lang = opts.lang ?? 'en';
   const origin = getCanonicalOrigin();
   const resolvedImage = opts.imageUrl || `${origin}/og-image.png`;
+  document.documentElement.lang = LANGUAGE_META[lang].htmlLang;
+
   upsertMeta('name', 'description', opts.description);
   upsertMeta('name', 'author', opts.author || FOUNDER_BRAND_IDENTITY.founderName);
   upsertMeta('property', 'og:type', opts.ogType);
@@ -84,7 +138,8 @@ function applySharedSocialTags(opts: {
   upsertMeta('property', 'og:title', opts.title);
   upsertMeta('property', 'og:description', opts.description);
   upsertMeta('property', 'og:url', opts.url);
-  upsertMeta('property', 'og:locale', 'en_US');
+  upsertMeta('property', 'og:locale', LANGUAGE_META[lang].ogLocale);
+  syncAlternateOgLocales(lang, opts.includeAlternateLocales !== false);
   upsertMeta('name', 'twitter:card', 'summary_large_image');
   upsertMeta('name', 'twitter:title', opts.title);
   upsertMeta('name', 'twitter:description', opts.description);
@@ -133,7 +188,8 @@ export function syncLiveNewsSchema(
     publisher: string;
     section?: string;
     description?: string;
-  }> | null
+  }> | null,
+  lang: LanguageCode = 'en'
 ): void {
   const existing = document.getElementById('trendverse-live-news-schema');
   if (!items || items.length === 0) {
@@ -145,6 +201,7 @@ export function syncLiveNewsSchema(
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name: 'Verified International News Dispatches',
+    inLanguage: lang,
     itemListElement: items.slice(0, 12).map((item, idx) => ({
       '@type': 'ListItem',
       position: idx + 1,
@@ -153,7 +210,7 @@ export function syncLiveNewsSchema(
         headline: item.headline,
         url: item.url,
         datePublished: item.datePublished,
-        inLanguage: 'en',
+        inLanguage: lang,
         isAccessibleForFree: true,
         ...(item.section ? { articleSection: item.section } : {}),
         ...(item.description ? { description: truncateWordBoundary(item.description, 158) } : {}),
@@ -183,6 +240,7 @@ function buildCoreGraphNodes(
   origin: string,
   pageUrl: string,
   pageTitle: string,
+  lang: LanguageCode = 'en',
   pageType: 'WebPage' | 'CollectionPage' | 'AboutPage' | 'ContactPage' = 'WebPage'
 ) {
   return [
@@ -209,16 +267,16 @@ function buildCoreGraphNodes(
       description:
         "Discover What's Next. An independent global digital media, live trend intelligence, careers, and free utilities platform founded and developed by Vicky.",
       founder: { '@id': `${origin}/#founder-vicky` },
-      publishingPrinciples: `${origin}/policy/editorial-policy`,
-      correctionsPolicy: `${origin}/policy/corrections-policy`,
-      actionableFeedbackPolicy: `${origin}/policy/contact`,
-      masthead: `${origin}/policy/about`,
-      ownershipFundingInfo: `${origin}/policy/about`,
+      publishingPrinciples: `${origin}${localizePath('/policy/editorial-policy', lang)}`,
+      correctionsPolicy: `${origin}${localizePath('/policy/corrections-policy', lang)}`,
+      actionableFeedbackPolicy: `${origin}${localizePath('/policy/contact', lang)}`,
+      masthead: `${origin}${localizePath('/policy/about', lang)}`,
+      ownershipFundingInfo: `${origin}${localizePath('/policy/about', lang)}`,
       contactPoint: {
         '@type': 'ContactPoint',
         contactType: 'editorial',
         email: FOUNDER_BRAND_IDENTITY.contactEmail,
-        availableLanguage: 'English',
+        availableLanguage: ['English', 'Hindi', 'Marathi'],
       },
     },
     {
@@ -226,7 +284,7 @@ function buildCoreGraphNodes(
       '@id': `${origin}/#website`,
       name: FOUNDER_BRAND_IDENTITY.brandName,
       url: `${origin}/`,
-      inLanguage: 'en',
+      inLanguage: ['en', 'hi', 'mr'],
       publisher: { '@id': `${origin}/#organization` },
       creator: { '@id': `${origin}/#founder-vicky` },
     },
@@ -235,19 +293,19 @@ function buildCoreGraphNodes(
       '@id': `${pageUrl}#webpage`,
       url: pageUrl,
       name: pageTitle,
-      inLanguage: 'en',
+      inLanguage: lang,
       isPartOf: { '@id': `${origin}/#website` },
       publisher: { '@id': `${origin}/#organization` },
     },
   ];
 }
 
-export function applySeoForHome(): void {
-  const title = "TRENDVERSE — Discover What's Next | International Media & Tools";
-  const desc =
-    'TRENDVERSE delivers technology explainers, world affairs, finance education, science insights, career tools, and free utilities for global readers.';
+export function applySeoForHome(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.homeTitle;
+  const desc = t.seoRoutes.homeDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/`;
+  const url = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -256,29 +314,38 @@ export function applySeoForHome(): void {
     description: desc,
     url,
     ogType: 'website',
+    lang,
     author: `${FOUNDER_BRAND_IDENTITY.founderName} — Founder & Developer, TRENDVERSE`,
   });
   upsertCanonical(url);
+  upsertHreflangLinks(origin, '/');
 
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, url, title),
+      ...buildCoreGraphNodes(origin, url, title, lang),
       {
         '@type': 'BreadcrumbList',
-        itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: url }],
+        itemListElement: [{ '@type': 'ListItem', position: 1, name: t.common.home, item: url }],
       },
     ],
   });
 }
 
-export function applySeoForArticle(article: Article): void {
+export function applySeoForArticle(article: Article, lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
   const title = article.seoTitle || `${article.title} — TRENDVERSE`;
   const desc = truncateWordBoundary(article.seoDescription || article.summary, 158);
   const origin = getCanonicalOrigin();
-  const articleUrl = `${origin}/article/${encodeURIComponent(article.slug)}`;
+  const basePath = `/article/${encodeURIComponent(article.slug)}`;
+  const articleUrl = `${origin}${localizePath(basePath, lang)}`;
   const canonicalUrl = article.externalUrl || articleUrl;
-  const categoryPath = `/search/label/${encodeURIComponent(article.categoryName)}`;
+
+  const localizedCat = getLocalizedCategory(article.category, lang);
+  const categoryBloggerLabel = localizedCat?.bloggerLabel || article.categoryName;
+  const categoryDisplayName = localizedCat?.name || article.categoryName;
+  const categoryPath = localizePath(`/search/label/${encodeURIComponent(categoryBloggerLabel)}`, lang);
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
   const wordCount = computeArticleWordCount(article);
 
   const isDraft = article.editorialStatus === 'draft-pending-review';
@@ -292,18 +359,25 @@ export function applySeoForArticle(article: Article): void {
     description: desc,
     url: canonicalUrl,
     ogType: 'article',
+    lang,
+    includeAlternateLocales: !isDraft && !article.externalUrl,
     imageUrl: resolvedImage,
     author: article.authorName || FOUNDER_BRAND_IDENTITY.founderName,
     publishedTime: article.publishedAt,
     modifiedTime: article.updatedAt,
-    articleSection: article.categoryName,
+    articleSection: categoryDisplayName,
   });
   upsertCanonical(canonicalUrl);
+  if (!isDraft && !article.externalUrl) {
+    upsertHreflangLinks(origin, basePath);
+  } else {
+    removeHreflangLinks();
+  }
 
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, canonicalUrl, title),
+      ...buildCoreGraphNodes(origin, canonicalUrl, title, lang),
       {
         '@type': article.schemaType,
         '@id': `${canonicalUrl}#article`,
@@ -313,10 +387,10 @@ export function applySeoForArticle(article: Article): void {
         image: [resolvedImage],
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
-        inLanguage: 'en',
+        inLanguage: lang,
         isAccessibleForFree: true,
         wordCount,
-        articleSection: article.categoryName,
+        articleSection: categoryDisplayName,
         keywords: article.labels.join(', '),
         author:
           authorType === 'Person'
@@ -328,7 +402,7 @@ export function applySeoForArticle(article: Article): void {
             : {
                 '@type': 'Organization',
                 name: article.authorName,
-                url: `${origin}/policy/about`,
+                url: `${origin}${localizePath('/policy/about', lang)}`,
               },
         ...(article.reviewedBy
           ? {
@@ -358,8 +432,8 @@ export function applySeoForArticle(article: Article): void {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: article.categoryName, item: `${origin}${categoryPath}` },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: categoryDisplayName, item: `${origin}${categoryPath}` },
           { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
         ],
       },
@@ -367,11 +441,18 @@ export function applySeoForArticle(article: Article): void {
   });
 }
 
-export function applySeoForCategory(category: CategoryInfo): void {
-  const title = `${category.name} — News, Analysis & Explainers | TRENDVERSE`;
-  const desc = truncateWordBoundary(category.seoDescription, 158);
+export function applySeoForCategory(category: CategoryInfo, lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const localizedCat = getLocalizedCategory(category.slug, lang) || category;
+  const title =
+    lang === 'en'
+      ? `${localizedCat.name} — News, Analysis & Explainers | TRENDVERSE`
+      : `${localizedCat.name} — ${t.common.brandName}`;
+  const desc = truncateWordBoundary(localizedCat.seoDescription, 158);
   const origin = getCanonicalOrigin();
-  const catUrl = `${origin}/search/label/${encodeURIComponent(category.bloggerLabel)}`;
+  const basePath = `/search/label/${encodeURIComponent(category.bloggerLabel)}`;
+  const catUrl = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -380,41 +461,43 @@ export function applySeoForCategory(category: CategoryInfo): void {
     description: desc,
     url: catUrl,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   upsertCanonical(catUrl);
+  upsertHreflangLinks(origin, basePath);
 
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, catUrl, title, 'CollectionPage'),
+      ...buildCoreGraphNodes(origin, catUrl, title, lang, 'CollectionPage'),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: category.name, item: catUrl },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: localizedCat.name, item: catUrl },
         ],
       },
     ],
   });
 }
 
-const TOOL_TITLES: Record<string, string> = {
-  'word-counter': 'Free Word Counter & Reading Time Estimator — TRENDVERSE',
-  'percentage-calculator': 'Free Percentage Calculator & Change Tool — TRENDVERSE',
-  'age-calculator': 'Exact Age Calculator in Years, Months & Days — TRENDVERSE',
-  'unit-converter': 'International Unit Converter (Length, Mass, Data, Speed) — TRENDVERSE',
-  'text-case-converter': 'Free Text Case Converter (Title, camelCase, snake_case) — TRENDVERSE',
-  'character-counter': 'Character Counter & SEO Snippet Length Checker — TRENDVERSE',
-};
+export function applySeoForTools(toolId?: string, lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const validToolId =
+    toolId && toolId in t.seoRoutes.toolTitles ? (toolId as ToolId) : undefined;
+  const title = validToolId
+    ? t.seoRoutes.toolTitles[validToolId]
+    : t.seoRoutes.toolsHubTitle;
+  const desc = validToolId
+    ? t.seoRoutes.toolDescriptions[validToolId]
+    : t.seoRoutes.toolsHubDescription;
 
-export function applySeoForTools(toolId?: string): void {
-  const title =
-    (toolId && TOOL_TITLES[toolId]) || 'Free Online Utilities & Calculators — TRENDVERSE';
-  const desc =
-    'Fast, browser-based utilities including Word Counter, Percentage Calculator, Age Calculator, Unit Converter, Text Case Converter, and Character Counter.';
   const origin = getCanonicalOrigin();
-  const toolsUrl = toolId ? `${origin}/tools/${encodeURIComponent(toolId)}` : `${origin}/tools`;
+  const basePath = validToolId ? `/tools/${encodeURIComponent(validToolId)}` : '/tools';
+  const toolsUrl = `${origin}${localizePath(basePath, lang)}`;
+  const toolsHubUrl = `${origin}${localizePath('/tools', lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -423,18 +506,21 @@ export function applySeoForTools(toolId?: string): void {
     description: desc,
     url: toolsUrl,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.founderName,
   });
   upsertCanonical(toolsUrl);
+  upsertHreflangLinks(origin, basePath);
 
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, toolsUrl, title),
+      ...buildCoreGraphNodes(origin, toolsUrl, title, lang),
       {
         '@type': 'WebApplication',
-        name: 'TRENDVERSE Online Utilities',
+        name: validToolId ? `TRENDVERSE ${t.tools.items[validToolId].name}` : 'TRENDVERSE Online Utilities',
         url: toolsUrl,
+        inLanguage: lang,
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: 'All',
         description: desc,
@@ -444,10 +530,10 @@ export function applySeoForTools(toolId?: string): void {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: 'Free Online Tools', item: `${origin}/tools` },
-          ...(toolId
-            ? [{ '@type': 'ListItem', position: 3, name: toolId, item: toolsUrl }]
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: t.header.navTools, item: toolsHubUrl },
+          ...(validToolId
+            ? [{ '@type': 'ListItem', position: 3, name: t.tools.items[validToolId].name, item: toolsUrl }]
             : []),
         ],
       },
@@ -455,12 +541,15 @@ export function applySeoForTools(toolId?: string): void {
   });
 }
 
-export function applySeoForPolicy(pageId: PolicyPageId): void {
-  const page = POLICY_SEO_META[pageId];
-  const title = page.seoTitle || `${page.title} — TRENDVERSE`;
-  const desc = truncateWordBoundary(page.seoDescription || page.subtitle, 158);
+export function applySeoForPolicy(pageId: PolicyPageId, lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const policyMeta = t.policyMeta[pageId] || getLocalizedPolicyPage(pageId, lang);
+  const title = policyMeta.seoTitle || `${policyMeta.title} — TRENDVERSE`;
+  const desc = truncateWordBoundary(policyMeta.seoDescription || policyMeta.subtitle, 158);
   const origin = getCanonicalOrigin();
-  const pageUrl = `${origin}/policy/${encodeURIComponent(pageId)}`;
+  const basePath = `/policy/${encodeURIComponent(pageId)}`;
+  const pageUrl = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
   const pageType =
     pageId === 'about' ? 'AboutPage' : pageId === 'contact' ? 'ContactPage' : 'WebPage';
 
@@ -471,55 +560,61 @@ export function applySeoForPolicy(pageId: PolicyPageId): void {
     description: desc,
     url: pageUrl,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.founderName,
   });
   upsertCanonical(pageUrl);
+  upsertHreflangLinks(origin, basePath);
 
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, pageUrl, title, pageType),
+      ...buildCoreGraphNodes(origin, pageUrl, title, lang, pageType),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: page.title, item: pageUrl },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: policyMeta.title, item: pageUrl },
         ],
       },
     ],
   });
 }
 
-export function applySeoForBloggerHub(): void {
-  const title = 'Blogger XML Theme, Draft Queue & Documentation — TRENDVERSE';
-  const desc =
-    'Internal Blogger XML theme documentation, feed connector, editorial draft queue, and integration readiness overview.';
+export function applySeoForBloggerHub(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.bloggerHubTitle;
+  const desc = t.seoRoutes.bloggerHubDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/blogger-theme`;
+  const url = `${origin}${localizePath('/blogger-theme', lang)}`;
 
   document.title = title;
-  // Internal documentation & local draft queue should not compete in organic search results
   upsertRobots('noindex, follow');
+  removeHreflangLinks();
   applySharedSocialTags({
     title,
     description: desc,
     url,
     ogType: 'website',
+    lang,
+    includeAlternateLocales: false,
     author: FOUNDER_BRAND_IDENTITY.founderName,
   });
   upsertCanonical(url);
   setRouteJsonLd({
     '@context': 'https://schema.org',
-    '@graph': buildCoreGraphNodes(origin, url, title),
+    '@graph': buildCoreGraphNodes(origin, url, title, lang),
   });
 }
 
-export function applySeoForAICenter(): void {
-  const title = 'AI Intelligence Center — Models, Tools & News | TRENDVERSE';
-  const desc =
-    'Live official AI research news, verified AI tools directory across seven categories, model references, and technical explainers.';
+export function applySeoForAICenter(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.aiCenterTitle;
+  const desc = t.seoRoutes.aiCenterDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/ai-center`;
+  const basePath = '/ai-center';
+  const url = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -528,30 +623,34 @@ export function applySeoForAICenter(): void {
     description: desc,
     url,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   upsertCanonical(url);
+  upsertHreflangLinks(origin, basePath);
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, url, title),
+      ...buildCoreGraphNodes(origin, url, title, lang),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: 'AI Intelligence Center', item: url },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: t.aiCenter.title, item: url },
         ],
       },
     ],
   });
 }
 
-export function applySeoForNewsCenter(): void {
-  const title = 'Live Global News Center & Trend Radar — TRENDVERSE';
-  const desc =
-    'Real-time headlines from reputable international RSS feeds, live Google Trends radar, world clock, and global news coverage map.';
+export function applySeoForNewsCenter(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.newsCenterTitle;
+  const desc = t.seoRoutes.newsCenterDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/news-center`;
+  const basePath = '/news-center';
+  const url = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -560,30 +659,34 @@ export function applySeoForNewsCenter(): void {
     description: desc,
     url,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   upsertCanonical(url);
+  upsertHreflangLinks(origin, basePath);
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, url, title, 'CollectionPage'),
+      ...buildCoreGraphNodes(origin, url, title, lang, 'CollectionPage'),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: 'Live Global News Center', item: url },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: t.newsCenter.title, item: url },
         ],
       },
     ],
   });
 }
 
-export function applySeoForBriefing(): void {
-  const title = 'Your World in 60 Seconds — Daily Briefing & Audio | TRENDVERSE';
-  const desc =
-    'Concise daily global news briefing grounded in verified international feeds with source links, timestamps, and browser audio playback.';
+export function applySeoForBriefing(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.briefingTitle;
+  const desc = t.seoRoutes.briefingDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/briefing`;
+  const basePath = '/briefing';
+  const url = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -592,30 +695,34 @@ export function applySeoForBriefing(): void {
     description: desc,
     url,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   upsertCanonical(url);
+  upsertHreflangLinks(origin, basePath);
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, url, title),
+      ...buildCoreGraphNodes(origin, url, title, lang),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: 'Your World in 60 Seconds', item: url },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: t.briefing.title, item: url },
         ],
       },
     ],
   });
 }
 
-export function applySeoForTrendBattle(): void {
-  const title = 'Trend Battle — Compare Global Topic Interest | TRENDVERSE';
-  const desc =
-    'Compare relative search and reader interest between two topics across global regions, timelines, and related queries.';
+export function applySeoForTrendBattle(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.trendBattleTitle;
+  const desc = t.seoRoutes.trendBattleDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/trend-battle`;
+  const basePath = '/trend-battle';
+  const url = `${origin}${localizePath(basePath, lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
@@ -624,44 +731,49 @@ export function applySeoForTrendBattle(): void {
     description: desc,
     url,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   upsertCanonical(url);
+  upsertHreflangLinks(origin, basePath);
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
-      ...buildCoreGraphNodes(origin, url, title),
+      ...buildCoreGraphNodes(origin, url, title, lang),
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-          { '@type': 'ListItem', position: 2, name: 'Trend Battle', item: url },
+          { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+          { '@type': 'ListItem', position: 2, name: t.trendBattle.title, item: url },
         ],
       },
     ],
   });
 }
 
-export function applySeoForWhatsNew(): void {
-  const title = "What's New Since Your Last Visit — Reader Digest | TRENDVERSE";
-  const desc =
-    'Catch up on newly published dispatches, rising topics, saved articles, and reading history stored privately in your browser.';
+export function applySeoForWhatsNew(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.whatsNewTitle;
+  const desc = t.seoRoutes.whatsNewDescription;
   const origin = getCanonicalOrigin();
-  const url = `${origin}/whats-new`;
+  const url = `${origin}${localizePath('/whats-new', lang)}`;
 
   document.title = title;
   upsertRobots('noindex, follow');
+  removeHreflangLinks();
   applySharedSocialTags({
     title,
     description: desc,
     url,
     ogType: 'website',
+    lang,
+    includeAlternateLocales: false,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   upsertCanonical(url);
   setRouteJsonLd({
     '@context': 'https://schema.org',
-    '@graph': buildCoreGraphNodes(origin, url, title),
+    '@graph': buildCoreGraphNodes(origin, url, title, lang),
   });
 }
 
@@ -719,42 +831,58 @@ const CAREERS_SEO_MAP: Record<
   },
 };
 
-export function applySeoForCareers(tab: string): void {
-  const cfg = CAREERS_SEO_MAP[tab] || CAREERS_SEO_MAP.overview;
-  const origin = getCanonicalOrigin();
-  const canonicalUrl = `${origin}${cfg.path}`;
+export function applySeoForCareers(tab: string, lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const validTab = (tab in CAREERS_SEO_MAP ? tab : 'overview') as keyof typeof t.careers.tabs;
+  const cfg = CAREERS_SEO_MAP[validTab] || CAREERS_SEO_MAP.overview;
+  const localizedLabel = t.careers.tabs[validTab] || cfg.label;
+  const title =
+    lang === 'en'
+      ? cfg.title
+      : validTab === 'overview'
+      ? `${t.careers.portalTitle} — ${t.careers.portalBadge}`
+      : `${localizedLabel} — ${t.careers.portalTitle}`;
+  const desc = lang === 'en' ? cfg.desc : t.careers.portalSubtitle;
 
-  document.title = cfg.title;
+  const origin = getCanonicalOrigin();
+  const canonicalUrl = `${origin}${localizePath(cfg.path, lang)}`;
+  const careersOverviewUrl = `${origin}${localizePath('/careers', lang)}`;
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
+
+  document.title = title;
   upsertRobots('index, follow, max-image-preview:large');
   applySharedSocialTags({
-    title: cfg.title,
-    description: cfg.desc,
+    title,
+    description: desc,
     url: canonicalUrl,
     ogType: 'website',
+    lang,
     author: FOUNDER_BRAND_IDENTITY.founderName,
   });
   upsertCanonical(canonicalUrl);
+  upsertHreflangLinks(origin, cfg.path);
 
   const breadcrumbs = [
-    { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
-    { '@type': 'ListItem', position: 2, name: 'Careers', item: `${origin}/careers` },
+    { '@type': 'ListItem', position: 1, name: t.common.home, item: homeUrl },
+    { '@type': 'ListItem', position: 2, name: t.header.navCareers, item: careersOverviewUrl },
   ];
-  if (tab !== 'overview') {
-    breadcrumbs.push({ '@type': 'ListItem', position: 3, name: cfg.label, item: canonicalUrl });
+  if (validTab !== 'overview') {
+    breadcrumbs.push({ '@type': 'ListItem', position: 3, name: localizedLabel, item: canonicalUrl });
   }
 
-  if (tab === 'tools') {
+  if (validTab === 'tools') {
     setRouteJsonLd({
       '@context': 'https://schema.org',
       '@graph': [
-        ...buildCoreGraphNodes(origin, canonicalUrl, cfg.title),
+        ...buildCoreGraphNodes(origin, canonicalUrl, title, lang),
         {
           '@type': 'WebApplication',
-          name: 'TRENDVERSE CAREERS Free Tools',
+          name: `${t.careers.portalTitle} — ${localizedLabel}`,
           url: canonicalUrl,
+          inLanguage: lang,
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'All',
-          description: cfg.desc,
+          description: desc,
           creator: { '@id': `${origin}/#founder-vicky` },
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         },
@@ -768,7 +896,7 @@ export function applySeoForCareers(tab: string): void {
     setRouteJsonLd({
       '@context': 'https://schema.org',
       '@graph': [
-        ...buildCoreGraphNodes(origin, canonicalUrl, cfg.title),
+        ...buildCoreGraphNodes(origin, canonicalUrl, title, lang),
         {
           '@type': 'BreadcrumbList',
           itemListElement: breadcrumbs,
@@ -778,24 +906,28 @@ export function applySeoForCareers(tab: string): void {
   }
 }
 
-export function applySeoForNotFound(): void {
-  const title = 'Page Not Found — TRENDVERSE';
-  const desc =
-    'The requested TRENDVERSE page could not be found. Explore our editorial desks, live news center, careers portal, and free tools.';
+export function applySeoForNotFound(lang: LanguageCode = 'en'): void {
+  const t = getLoadedDictionary(lang);
+  const title = t.seoRoutes.notFoundTitle;
+  const desc = t.seoRoutes.notFoundDescription;
   const origin = getCanonicalOrigin();
+  const homeUrl = `${origin}${localizePath('/', lang)}`;
 
   document.title = title;
   upsertRobots('noindex, follow');
   removeCanonical();
+  removeHreflangLinks();
   applySharedSocialTags({
     title,
     description: desc,
-    url: `${origin}/`,
+    url: homeUrl,
     ogType: 'website',
+    lang,
+    includeAlternateLocales: false,
     author: FOUNDER_BRAND_IDENTITY.publisherName,
   });
   setRouteJsonLd({
     '@context': 'https://schema.org',
-    '@graph': buildCoreGraphNodes(origin, `${origin}/`, title),
+    '@graph': buildCoreGraphNodes(origin, homeUrl, title, lang),
   });
 }

@@ -204,13 +204,28 @@ function groundStoriesToFeed(
     url: string;
     summary: string;
   }>,
-  targetCount: number
+  targetCount: number,
+  lang: 'en' | 'hi' | 'mr' = 'en'
 ): BriefingStoryDigest[] {
   if (!Array.isArray(rawStories) || rawStories.length === 0) return [];
 
   const byUrl = new Map(digestInput.map((d) => [d.url.trim().toLowerCase(), d]));
   const grounded: BriefingStoryDigest[] = [];
   const usedUrls = new Set<string>();
+
+  const defaultWhy =
+    lang === 'hi'
+      ? 'सत्यापित अंतरराष्ट्रीय रिपोर्टिंग से प्रमुख घटनाक्रम के रूप में चयनित।'
+      : lang === 'mr'
+      ? 'पडताळलेल्या आंतरराष्ट्रीय वृत्तांकनातून महत्त्वाची घडामोड म्हणून निवडलेले.'
+      : 'Selected as a notable development from verified international reporting.';
+
+  const defaultNext =
+    lang === 'hi'
+      ? 'आधिकारिक अद्यतनों की प्रतीक्षा है।'
+      : lang === 'mr'
+      ? 'अधिकृत पुढील माहितीची प्रतीक्षा आहे.'
+      : 'Awaiting further official updates.';
 
   for (const s of rawStories) {
     if (grounded.length >= targetCount) break;
@@ -235,10 +250,8 @@ function groundStoriesToFeed(
       category: matched.category,
       countryTag: matched.countryTag,
       summary: (s.summary || matched.summary).trim(),
-      whyItMatters:
-        (s.whyItMatters || 'Selected as a notable development from verified international reporting.').trim(),
-      whatHappensNext:
-        (s.whatHappensNext || 'Awaiting further official updates.').trim(),
+      whyItMatters: (s.whyItMatters || defaultWhy).trim(),
+      whatHappensNext: (s.whatHappensNext || defaultNext).trim(),
       sourceName: matched.publisher,
       sourceUrl: matched.url,
       publishedAt: matched.publishedAt,
@@ -254,6 +267,7 @@ export interface BriefingPreferences {
   country?: string;
   category?: string;
   count?: number;
+  language?: 'en' | 'hi' | 'mr';
   forceRefresh?: boolean;
 }
 
@@ -273,6 +287,7 @@ async function generateWithTimeout<T>(promise: Promise<T>, timeoutMs: number): P
 
 function buildFallbackResponse(params: {
   id: string;
+  language: 'en' | 'hi' | 'mr';
   nowIso: string;
   todayDate: string;
   modelName: string;
@@ -285,11 +300,18 @@ function buildFallbackResponse(params: {
   label?: string;
 }): DailyBriefingResponse {
   const fallbackArticles = params.candidates.slice(0, params.targetCount);
+  const defaultLabel =
+    params.language === 'hi'
+      ? 'फ़ॉलबैक मोड · सत्यापित लाइव RSS सुर्खियाँ (AI सारांश अनुपलब्ध)'
+      : params.language === 'mr'
+      ? 'फॉलबॅक मोड · पडताळलेल्या थेट RSS मथळे (AI सारांश अनुपलब्ध)'
+      : 'Fallback Mode · Verified Live RSS Headlines (AI Summary Unavailable)';
   return {
     id: params.id,
+    language: params.language,
     aiAvailable: false,
     fallbackMode: true,
-    label: params.label || 'Fallback Mode · Verified Live RSS Headlines (AI Summary Unavailable)',
+    label: params.label || defaultLabel,
     briefingDate: params.todayDate,
     generatedAt: params.nowIso,
     modelName: params.modelName,
@@ -312,9 +334,11 @@ export async function generateDailyGlobalBriefing(
   const countryPref = prefs.country?.trim() || 'All Countries';
   const categoryPref = prefs.category?.trim() || 'All Categories';
   const targetCount = Math.min(10, Math.max(5, Number(prefs.count || 7)));
+  const lang: 'en' | 'hi' | 'mr' =
+    prefs.language === 'hi' || prefs.language === 'mr' ? prefs.language : 'en';
 
   const { primary: primaryModel, fallback: fallbackModel } = getConfiguredBriefingModels();
-  const baseId = `briefing-${todayDate}-${Date.now()}`;
+  const baseId = `briefing-${lang}-${todayDate}-${Date.now()}`;
   const { candidates, note } = selectFilteredCandidates(
     items,
     countryPref,
@@ -326,6 +350,7 @@ export async function generateDailyGlobalBriefing(
   if (!apiKey) {
     return buildFallbackResponse({
       id: baseId,
+      language: lang,
       nowIso,
       todayDate,
       modelName: primaryModel,
@@ -334,7 +359,12 @@ export async function generateDailyGlobalBriefing(
       candidates,
       targetCount,
       note,
-      label: 'Fallback Mode · Verified Live RSS Headlines (Server Gemini Key Not Configured)',
+      label:
+        lang === 'hi'
+          ? 'फ़ॉलबैक मोड · सत्यापित लाइव RSS सुर्खियाँ (सर्वर Gemini कुंजी अनुपलब्ध)'
+          : lang === 'mr'
+          ? 'फॉलबॅक मोड · पडताळलेल्या थेट RSS मथळे (सर्व्हर Gemini की अनुपलब्ध)'
+          : 'Fallback Mode · Verified Live RSS Headlines (Server Gemini Key Not Configured)',
       errorMessage:
         'GEMINI_API_KEY is not configured in the active server environment. Displaying verified live RSS headlines below.',
     });
@@ -343,6 +373,7 @@ export async function generateDailyGlobalBriefing(
   if (items.length === 0) {
     return {
       id: baseId,
+      language: lang,
       aiAvailable: false,
       fallbackMode: true,
       label: 'Live RSS Feeds Temporarily Unavailable',
@@ -362,6 +393,7 @@ export async function generateDailyGlobalBriefing(
   if (candidates.length === 0) {
     return {
       id: baseId,
+      language: lang,
       aiAvailable: false,
       fallbackMode: true,
       label: 'Verified Live RSS Filter · 0 Matching Stories Found',
@@ -378,7 +410,7 @@ export async function generateDailyGlobalBriefing(
     };
   }
 
-  const dedupeKey = `${countryPref}::${categoryPref}::${targetCount}`;
+  const dedupeKey = `${lang}::${countryPref}::${categoryPref}::${targetCount}`;
   const topUrlsSignature = candidates.slice(0, 3).map((c) => c.url).join('|');
   const cacheKey = `${dedupeKey}::${topUrlsSignature}`;
 
@@ -422,15 +454,30 @@ export async function generateDailyGlobalBriefing(
       summary: item.summary.slice(0, 220),
     }));
 
+    const languageDirective =
+      lang === 'hi'
+        ? '5. OUTPUT LANGUAGE: Write overview, headline, summary, whyItMatters, and whatHappensNext in clear, neutral newsroom Hindi (Devanagari script). Keep proper nouns/acronyms accurate and keep sourceName, sourceUrl, countryTag, category, and publishedAt verbatim.'
+        : lang === 'mr'
+        ? '5. OUTPUT LANGUAGE: Write overview, headline, summary, whyItMatters, and whatHappensNext in clear, neutral newsroom Marathi (Devanagari script). Keep proper nouns/acronyms accurate and keep sourceName, sourceUrl, countryTag, category, and publishedAt verbatim.'
+        : '5. OUTPUT LANGUAGE: Write overview, headline, summary, whyItMatters, and whatHappensNext in concise global English.';
+
+    const systemInstructionText =
+      lang === 'hi'
+        ? 'Produce concise, factual, neutral international newsroom briefings in natural Devanagari Hindi grounded strictly in the provided RSS dataset.'
+        : lang === 'mr'
+        ? 'Produce concise, factual, neutral international newsroom briefings in natural Devanagari Marathi grounded strictly in the provided RSS dataset.'
+        : 'Produce concise, factual, neutral international newsroom briefings in global English grounded strictly in the provided RSS dataset.';
+
     const prompt = [
       `You are an international newsroom editor preparing "Your World in 60 Seconds" for ${todayDate}.`,
-      `Reader preferences: Country="${countryPref}", Category="${categoryPref}".`,
+      `Reader preferences: Language="${lang}", Country="${countryPref}", Category="${categoryPref}".`,
       `Summarize ONLY these ${digestInput.length} verified matching developments below (maximum target: ${targetCount}). Do not invent, pad, or add stories beyond what is provided.`,
       'STRICT GROUNDING RULES:',
       '1. Never invent facts, numbers, quotes, URLs, categories, countries, or unsupported predictions.',
       '2. Copy exact sourceName (publisher), sourceUrl (url), countryTag, category, and publishedAt values verbatim from each matched input item.',
       '3. Keep each summary crisp (25-40 words) so the briefing can be read or listened to in about 60 seconds.',
-      '4. For "whatHappensNext", only include next steps explicitly stated in the provided text; otherwise write "Awaiting further official updates."',
+      '4. For "whatHappensNext", only include next steps explicitly stated in the provided text; otherwise write a short neutral statement in the requested output language that further official updates are awaited.',
+      languageDirective,
       '',
       JSON.stringify(digestInput),
     ].join('\n');
@@ -485,8 +532,7 @@ export async function generateDailyGlobalBriefing(
                 contents: prompt,
                 config: {
                   thinkingConfig: { thinkingLevel: stage.thinkingLevel },
-                  systemInstruction:
-                    'Produce concise, factual, neutral international newsroom briefings in global English grounded strictly in the provided RSS dataset.',
+                  systemInstruction: systemInstructionText,
                   responseMimeType: 'application/json',
                   responseSchema: {
                     type: Type.OBJECT,
@@ -566,6 +612,7 @@ export async function generateDailyGlobalBriefing(
       if (lastError || !responseText) {
         return buildFallbackResponse({
           id: baseId,
+          language: lang,
           nowIso,
           todayDate,
           modelName: usedModel,
@@ -583,11 +630,12 @@ export async function generateDailyGlobalBriefing(
         stories?: BriefingStoryDigest[];
       };
 
-      const groundedStories = groundStoriesToFeed(parsed.stories, digestInput, targetCount);
+      const groundedStories = groundStoriesToFeed(parsed.stories, digestInput, targetCount, lang);
 
       if (groundedStories.length === 0) {
         return buildFallbackResponse({
           id: baseId,
+          language: lang,
           nowIso,
           todayDate,
           modelName: usedModel,
@@ -601,17 +649,32 @@ export async function generateDailyGlobalBriefing(
         });
       }
 
+      const localizedSuccessLabel =
+        lang === 'hi'
+          ? 'AI-जनित सारांश · लाइव RSS फ़ीड्स पर आधारित'
+          : lang === 'mr'
+          ? 'AI-निर्मित सारांश · थेट RSS फीडवर आधारित'
+          : 'AI-Generated Summary · Grounded in Live RSS Feeds';
+
+      const localizedDefaultOverview =
+        lang === 'hi'
+          ? 'सत्यापित अंतरराष्ट्रीय घटनाक्रम का संक्षिप्त सारांश।'
+          : lang === 'mr'
+          ? 'पडताळलेल्या आंतरराष्ट्रीय घडामोडींचा संक्षिप्त आढावा.'
+          : 'Concise digest of verified international developments.';
+
       const successPayload: DailyBriefingResponse = {
         id: baseId,
+        language: lang,
         aiAvailable: true,
         fallbackMode: false,
-        label: 'AI-Generated Summary · Grounded in Live RSS Feeds',
+        label: localizedSuccessLabel,
         briefingDate: todayDate,
         generatedAt: nowIso,
         modelName: usedModel,
         countryPreference: countryPref,
         categoryPreference: categoryPref,
-        overview: parsed.overview || 'Concise digest of verified international developments.',
+        overview: parsed.overview || localizedDefaultOverview,
         stories: groundedStories,
         note: note || undefined,
       };
@@ -625,6 +688,7 @@ export async function generateDailyGlobalBriefing(
     } catch (err) {
       return buildFallbackResponse({
         id: baseId,
+        language: lang,
         nowIso,
         todayDate,
         modelName: usedModel,

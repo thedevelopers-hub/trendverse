@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, FileCheck2, RefreshCw, Sparkles } from 'lucide-react';
 import { DailyBriefingResponse } from '../../server/types';
+import { pickLang, useI18n } from '../i18n/index';
 import { EditorialDraft } from '../types/editorial';
 import { formatPublicationTimestamp } from '../utils/timeFormat';
 
@@ -21,10 +22,12 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
   onSaveDraft,
   savedDraftUrls,
 }) => {
+  const { lang, t } = useI18n();
+
   return (
     <section
       id="ai-daily-briefing"
-      aria-label="AI Daily Global Briefing"
+      aria-label={t.briefing.kicker}
       className="mx-auto max-w-[1200px] px-4 sm:px-6 py-12"
     >
       <div className="rounded-2xl border border-slate-200 bg-[#0b1324] text-white p-6 sm:p-8">
@@ -32,15 +35,13 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-400 mb-2">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>AI Daily Global Briefing</span>
+              <span>{t.briefing.kicker}</span>
             </div>
             <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-              Source-Grounded Executive Digest
+              {t.briefing.title}
             </h2>
             <p className="mt-1.5 text-sm text-slate-300 max-w-2xl">
-              Synthesizes currently fetched, deduplicated RSS stories using server-side Gemini. All
-              summaries are explicitly labeled as AI-generated and require human editor sign-off
-              before Blogger publication.
+              {t.briefing.subtitle}
             </p>
           </div>
 
@@ -51,29 +52,27 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
             className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-            <span>{loading ? 'Generating Briefing...' : 'Generate Daily Briefing'}</span>
+            <span>{loading ? t.briefing.generatingBtn : t.briefing.generateBtn}</span>
           </button>
         </div>
 
         {!briefing && !loading && (
           <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-slate-300">
-            Click <strong>Generate Daily Briefing</strong> to summarize the latest verified RSS
-            headlines with source attribution, context, and human-review draft export.
+            {t.briefing.emptyPrompt}
           </div>
         )}
 
         {loading && (
           <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-slate-300">
-            Analyzing deduplicated stories from live newsroom feeds via Gemini...
+            {t.briefing.generatingBtn}
           </div>
         )}
 
         {briefing && !loading && (!briefing.aiAvailable || briefing.errorMessage) && (
           <div className="rounded-xl border border-amber-400/30 bg-amber-950/30 p-5 text-sm text-amber-100">
-            <p className="font-semibold">AI Briefing Unavailable</p>
+            <p className="font-semibold">{t.briefing.fallbackBadge}</p>
             <p className="mt-1 text-xs text-amber-200/90">
-              {briefing.errorMessage ||
-                'Unable to generate AI summary at this moment. Verified headlines remain accessible in the Live News Center.'}
+              {briefing.errorMessage || t.briefing.translatedSummaryNotice}
             </p>
           </div>
         )}
@@ -83,8 +82,7 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-400/25 bg-blue-950/40 px-4 py-3 text-xs text-slate-200">
               <span className="font-semibold text-blue-300">{briefing.label}</span>
               <span className="text-slate-300">
-                Date: {briefing.briefingDate} · Generated:{' '}
-                {formatPublicationTimestamp(briefing.generatedAt, useUtc)}
+                {briefing.briefingDate} · {formatPublicationTimestamp(briefing.generatedAt, useUtc, lang)}
               </span>
             </div>
 
@@ -105,7 +103,7 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
                         <span>{story.sourceName}</span>
                         <span aria-hidden="true">·</span>
                         <time dateTime={story.publishedAt}>
-                          {formatPublicationTimestamp(story.publishedAt, useUtc)}
+                          {formatPublicationTimestamp(story.publishedAt, useUtc, lang)}
                         </time>
                       </div>
 
@@ -114,15 +112,15 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
                       </h3>
 
                       <p className="text-xs leading-relaxed text-slate-300">
-                        <strong className="text-white">AI Summary:</strong> {story.summary}
+                        <strong className="text-white">{pickLang(lang, 'AI Summary:', 'AI सारांश:', 'AI सारांश:')}</strong> {story.summary}
                       </p>
 
                       <p className="text-xs leading-relaxed text-slate-300">
-                        <strong className="text-white">Why it matters:</strong> {story.whyItMatters}
+                        <strong className="text-white">{t.article.whyItMattersLabel}:</strong> {story.whyItMatters}
                       </p>
 
                       <p className="text-xs leading-relaxed text-slate-400">
-                        <strong className="text-slate-200">What happens next:</strong>{' '}
+                        <strong className="text-slate-200">{t.article.whatToUnderstandLabel}:</strong>{' '}
                         {story.whatHappensNext}
                       </p>
                     </div>
@@ -134,7 +132,7 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 font-medium text-blue-400 hover:underline"
                       >
-                        <span>Original Reporting</span>
+                        <span>{t.common.originalPublisher}</span>
                         <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                       </a>
 
@@ -157,7 +155,7 @@ export const DailyBriefingPanel: React.FC<DailyBriefingPanelProps> = ({
                         className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 cursor-pointer"
                       >
                         <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{alreadySaved ? 'In Editorial Drafts' : 'Queue for Human Review'}</span>
+                        <span>{alreadySaved ? t.briefing.savedDraftBtn : t.briefing.saveToDraftsBtn}</span>
                       </button>
                     </div>
                   </div>

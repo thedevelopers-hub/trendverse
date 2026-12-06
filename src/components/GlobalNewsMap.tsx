@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowUpRight, MapPin } from 'lucide-react';
 import { LiveNewsItem } from '../../server/types';
+import { pickLang, useI18n } from '../i18n/index';
+import { LanguageCode } from '../i18n/types';
 import { formatPublicationTimestamp } from '../utils/timeFormat';
 
 interface GlobalNewsMapProps {
@@ -40,7 +42,41 @@ function projectCoords(lat: number, lon: number): { x: number; y: number } {
   };
 }
 
+function getLocalizedCountryName(country: string, lang: LanguageCode): string {
+  if (lang === 'en') return country;
+  const hiMap: Record<string, string> = {
+    'United States': 'संयुक्त राज्य अमेरिका',
+    Canada: 'कनाडा',
+    Brazil: 'ब्राज़ील',
+    'United Kingdom': 'यूनाइटेड किंगडम',
+    France: 'फ़्रांस',
+    Germany: 'जर्मनी',
+    'Middle East / UAE': 'मध्य पूर्व / यूएई',
+    India: 'भारत',
+    Singapore: 'सिंगापुर',
+    Japan: 'जापान',
+    Australia: 'ऑस्ट्रेलिया',
+    Global: 'वैश्विक',
+  };
+  const mrMap: Record<string, string> = {
+    'United States': 'अमेरिका',
+    Canada: 'कॅनडा',
+    Brazil: 'ब्राझील',
+    'United Kingdom': 'युनायटेड किंगडम',
+    France: 'फ्रान्स',
+    Germany: 'जर्मनी',
+    'Middle East / UAE': 'मध्य पूर्व / यूएई',
+    India: 'भारत',
+    Singapore: 'सिंगापूर',
+    Japan: 'जपान',
+    Australia: 'ऑस्ट्रेलिया',
+    Global: 'जागतिक',
+  };
+  return lang === 'hi' ? hiMap[country] || country : mrMap[country] || country;
+}
+
 export const GlobalNewsMap: React.FC<GlobalNewsMapProps> = ({ items, useUtc }) => {
+  const { lang, t } = useI18n();
   const [selectedCountry, setSelectedCountry] = useState<string>('India');
 
   const countsByCountry = useMemo(() => {
@@ -58,20 +94,19 @@ export const GlobalNewsMap: React.FC<GlobalNewsMapProps> = ({ items, useUtc }) =
   return (
     <section
       id="global-news-map"
-      aria-label="Global News Map"
+      aria-label={t.newsCenter.mapKicker}
       className="mx-auto max-w-[1200px] px-4 sm:px-6 py-12"
     >
       <div className="border-b border-slate-200 pb-4 mb-7">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1.5">
           <MapPin className="h-4 w-4" aria-hidden="true" />
-          <span>Global News Map</span>
+          <span>{t.newsCenter.mapKicker}</span>
         </div>
         <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-          Explore Dispatches by Country &amp; Region
+          {t.newsCenter.mapTitle}
         </h2>
         <p className="mt-1.5 text-sm text-slate-600 max-w-2xl">
-          Select a country pin using verified publisher region tags and country centroids to view
-          regional headlines, sources, and timestamps.
+          {t.newsCenter.mapSubtitle}
         </p>
       </div>
 
@@ -180,7 +215,7 @@ export const GlobalNewsMap: React.FC<GlobalNewsMapProps> = ({ items, useUtc }) =
                       : 'bg-white/5 text-slate-300 hover:bg-white/10'
                   }`}
                 >
-                  {pin.country} ({count})
+                  {getLocalizedCountryName(pin.country, lang)} ({count})
                 </button>
               );
             })}
@@ -191,18 +226,16 @@ export const GlobalNewsMap: React.FC<GlobalNewsMapProps> = ({ items, useUtc }) =
         <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-6">
           <div className="flex items-baseline justify-between border-b border-slate-200 pb-3 mb-4">
             <h3 className="font-display text-xl font-semibold text-slate-900">
-              {selectedCountry}
+              {getLocalizedCountryName(selectedCountry, lang)}
             </h3>
             <span className="font-mono-tabular text-xs font-semibold text-blue-600">
-              {countsByCountry[selectedCountry] || 0} available stories
+              {countsByCountry[selectedCountry] || 0}{' '}
+              {pickLang(lang, 'available stories', 'उपलब्ध समाचार', 'उपलब्ध बातम्या')}
             </span>
           </div>
 
           {countryStories.length === 0 ? (
-            <p className="text-sm text-slate-600 py-4">
-              No recent dispatches in the active RSS cache explicitly tagged for {selectedCountry}.
-              Select India, United Kingdom, United States, or Global to inspect live feed items.
-            </p>
+            <p className="text-sm text-slate-600 py-4">{t.newsCenter.mapNoStories}</p>
           ) : (
             <div className="divide-y divide-slate-100">
               {countryStories.map((story) => (
@@ -211,7 +244,7 @@ export const GlobalNewsMap: React.FC<GlobalNewsMapProps> = ({ items, useUtc }) =
                     <span className="font-semibold text-blue-600">{story.publisher}</span>
                     <span aria-hidden="true">·</span>
                     <time dateTime={story.publishedAt}>
-                      {formatPublicationTimestamp(story.publishedAt, useUtc)}
+                      {formatPublicationTimestamp(story.publishedAt, useUtc, lang)}
                     </time>
                   </div>
                   <a

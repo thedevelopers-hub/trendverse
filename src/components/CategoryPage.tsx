@@ -1,10 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AppRoute, Article, CategorySlug } from '../types/editorial';
-import { EDITORIAL_CATEGORIES, getCategoryBySlug } from '../data/categories';
 import { routeToUrl } from '../utils/routes';
 import { EditorialVisual } from './EditorialVisual';
 import { AdSlot } from './AdSlot';
+import { pickLang, useI18n } from '../i18n/index';
+import { getLocalizedCategories, getLocalizedCategory } from '../data/localizedContent';
 
 interface CategoryPageProps {
   slug: CategorySlug;
@@ -13,8 +14,10 @@ interface CategoryPageProps {
 }
 
 export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNavigate }) => {
+  const { lang, t } = useI18n();
   const [filterText, setFilterText] = useState('');
-  const category = getCategoryBySlug(slug) ?? EDITORIAL_CATEGORIES[0];
+  const categories = getLocalizedCategories(lang);
+  const category = getLocalizedCategory(slug, lang) ?? categories[0];
 
   const categoryArticles = useMemo(() => {
     const matching = articles.filter((a) => a.category === category.slug);
@@ -38,11 +41,11 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
           <nav aria-label="Breadcrumb" className="text-xs text-slate-400 mb-4">
             <a
-              href="/"
+              href={routeToUrl({ view: 'home' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'home' })}
               className="hover:text-white cursor-pointer"
             >
-              Home
+              {t.common.home}
             </a>{' '}
             / <span className="text-slate-200">{category.name}</span>
           </nav>
@@ -54,10 +57,10 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
           </p>
 
           <div className="mt-6 flex flex-wrap gap-2">
-            {EDITORIAL_CATEGORIES.map((cat) => (
+            {categories.map((cat) => (
               <a
                 key={cat.slug}
-                href={routeToUrl({ view: 'category', slug: cat.slug })}
+                href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
                 onClick={(e) => handleSpaNav(e, { view: 'category', slug: cat.slug }, true)}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   cat.slug === category.slug
@@ -75,30 +78,28 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-10">
         <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-slate-600 tabular-nums">
-            Showing {categoryArticles.length} editorial{' '}
-            {categoryArticles.length === 1 ? 'article' : 'articles'} in {category.name}
+            {t.category.showingPrefix} {categoryArticles.length}{' '}
+            {categoryArticles.length === 1 ? t.category.articleSingular : t.category.articlePlural}{' '}
+            {t.category.inLabel} {category.name}
           </p>
           <input
             type="search"
             value={filterText}
             onChange={(e) => setFilterText(e.target.value)}
-            placeholder={`Filter ${category.name}...`}
-            aria-label={`Filter articles in ${category.name}`}
+            placeholder={`${t.category.filterPlaceholder} (${category.name})`}
+            aria-label={`${t.category.filterPlaceholder} ${category.name}`}
             className="w-full sm:w-64 rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
           />
         </div>
 
         {categoryArticles.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-8 text-center">
-            <p className="text-sm text-slate-600">
-              No matching articles found in {category.name}. Clear your filter or explore another
-              desk above.
-            </p>
+            <p className="text-sm text-slate-600">{t.category.emptyMsg}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
             {categoryArticles.map((article) => {
-              const articleUrl = routeToUrl({ view: 'article', slug: article.slug });
+              const articleUrl = routeToUrl({ view: 'article', slug: article.slug }, lang);
               return (
                 <article
                   key={article.id}
@@ -120,7 +121,9 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
                     <div className="flex items-center gap-2 text-xs text-slate-500 mb-2">
                       <time dateTime={article.publishedAt}>{article.publishedAt}</time>
                       <span aria-hidden="true">·</span>
-                      <span>{article.readTimeMinutes} min read</span>
+                      <span>
+                        {article.readTimeMinutes} {t.common.minRead}
+                      </span>
                     </div>
                     <h2 className="font-display text-xl font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
                       <a
@@ -135,10 +138,10 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
                     <a
                       href={articleUrl}
                       onClick={(e) => handleSpaNav(e, { view: 'article', slug: article.slug })}
-                      aria-label={`Read explainer: ${article.title}`}
+                      aria-label={`${t.common.readExplainer}: ${article.title}`}
                       className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 cursor-pointer"
                     >
-                      <span>Read explainer</span>
+                      <span>{t.common.readExplainer}</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </a>
                   </div>
@@ -151,18 +154,18 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
         {articles.filter((a) => a.category !== category.slug).length > 0 && categoryArticles.length < 3 && (
           <section className="mt-10 rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="font-display text-lg font-semibold text-slate-900 mb-4">
-              Related Explainers Across Other Desks
+              {t.category.crossDeskHeading}
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               {articles
                 .filter((a) => a.category !== category.slug)
                 .slice(0, 3)
                 .map((rel) => {
-                  const relUrl = routeToUrl({ view: 'article', slug: rel.slug });
+                  const relUrl = routeToUrl({ view: 'article', slug: rel.slug }, lang);
                   return (
                     <div key={rel.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                       <a
-                        href={routeToUrl({ view: 'category', slug: rel.category })}
+                        href={routeToUrl({ view: 'category', slug: rel.category }, lang)}
                         onClick={(e) => handleSpaNav(e, { view: 'category', slug: rel.category }, true)}
                         className="text-xs font-semibold text-blue-700 hover:underline"
                       >
@@ -186,36 +189,41 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
 
         <section className="mt-10 rounded-xl border border-slate-200 bg-slate-50 p-6">
           <h2 className="font-display text-lg font-semibold text-slate-900 mb-3">
-            Related Platforms &amp; Reference Hubs
+            {pickLang(
+              lang,
+              'Related Platforms & Reference Hubs',
+              'संबंधित प्लेटफ़ॉर्म और संदर्भ केंद्र',
+              'संबंधित व्यासपीठे आणि संदर्भ केंद्रे'
+            )}
           </h2>
           <div className="flex flex-wrap gap-3 text-xs font-medium">
             <a
-              href={routeToUrl({ view: 'news-center' })}
+              href={routeToUrl({ view: 'news-center' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'news-center' })}
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-slate-800 hover:border-blue-500 hover:text-blue-700"
             >
-              Live Global News Center
+              {t.footer.liveNewsCenter}
             </a>
             <a
-              href={routeToUrl({ view: 'ai-center' })}
+              href={routeToUrl({ view: 'ai-center' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'ai-center' })}
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-slate-800 hover:border-blue-500 hover:text-blue-700"
             >
-              AI Intelligence Center
+              {t.footer.aiCenter}
             </a>
             <a
-              href={routeToUrl({ view: 'tools', toolId: 'word-counter' })}
+              href={routeToUrl({ view: 'tools', toolId: 'word-counter' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'tools', toolId: 'word-counter' })}
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-slate-800 hover:border-blue-500 hover:text-blue-700"
             >
-              Free Online Tools
+              {t.footer.freeOnlineTools}
             </a>
             <a
-              href={routeToUrl({ view: 'careers', tab: 'overview' })}
+              href={routeToUrl({ view: 'careers', tab: 'overview' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'careers', tab: 'overview' })}
               className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-slate-800 hover:border-blue-500 hover:text-blue-700"
             >
-              TRENDVERSE CAREERS
+              {t.careers.portalTitle}
             </a>
           </div>
         </section>

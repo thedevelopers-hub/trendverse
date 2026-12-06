@@ -21,6 +21,7 @@ import {
   generateRobotsTxt,
   generateSitemapXml,
   injectSeoIntoHtml,
+  resolveRouteSeo,
 } from './server/seoRegistry.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -31,6 +32,25 @@ async function startServer() {
   const PORT = Number(process.env.PORT || 3000);
 
   app.use(express.json({ limit: '1mb' }));
+
+  // Enforce trailingSlash: false on non-root GET/HEAD paths
+  app.use((req, res, next) => {
+    if (
+      (req.method === 'GET' || req.method === 'HEAD') &&
+      req.path.length > 1 &&
+      req.path.endsWith('/') &&
+      !req.path.startsWith('/api/') &&
+      !req.path.startsWith('/@') &&
+      !req.path.startsWith('/src/') &&
+      !req.path.startsWith('/node_modules/')
+    ) {
+      const trimmed = req.path.replace(/\/+$/, '') || '/';
+      const queryIndex = req.originalUrl.indexOf('?');
+      const search = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+      return res.redirect(308, `${trimmed}${search}`);
+    }
+    return next();
+  });
 
   // Shared API handlers (identical implementation to Vercel /api/* Serverless Functions)
   app.all('/api/news', (req, res) => void handleNewsRequest(req, res));
@@ -106,8 +126,12 @@ async function startServer() {
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
         const searchIndex = req.originalUrl.indexOf('?');
         const search = searchIndex >= 0 ? req.originalUrl.slice(searchIndex) : '';
-        const finalHtml = injectSeoIntoHtml(transformed, req.path, search, process.env);
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
+        const seo = resolveRouteSeo(req.path, search, process.env);
+        const finalHtml = injectSeoIntoHtml(transformed, req.path, search, process.env, seo);
+        res
+          .status(seo.isNotFound ? 404 : 200)
+          .set({ 'Content-Type': 'text/html; charset=utf-8' })
+          .end(finalHtml);
       } catch (err) {
         vite.ssrFixStacktrace(err as Error);
         next(err);
@@ -120,8 +144,11 @@ async function startServer() {
     const distTemplate = fs.existsSync(path.join(distPath, 'index.html'))
       ? fs.readFileSync(path.join(distPath, 'index.html'), 'utf-8')
       : '';
+    const notFoundTemplate = fs.existsSync(path.join(distPath, '404.html'))
+      ? fs.readFileSync(path.join(distPath, '404.html'), 'utf-8')
+      : '';
 
-    app.use(express.static(distPath, { index: 'index.html' }));
+    app.use(express.static(distPath, { index: 'index.html', extensions: ['html'], redirect: false }));
 
     app.get('*', (req, res) => {
       if (!distTemplate) {
@@ -129,8 +156,15 @@ async function startServer() {
       }
       const searchIndex = req.originalUrl.indexOf('?');
       const search = searchIndex >= 0 ? req.originalUrl.slice(searchIndex) : '';
-      const rendered = injectSeoIntoHtml(distTemplate, req.path, search, process.env);
-      res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(rendered);
+      const seo = resolveRouteSeo(req.path, search, process.env);
+      if (seo.isNotFound && notFoundTemplate) {
+        return res.status(404).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(notFoundTemplate);
+      }
+      const rendered = injectSeoIntoHtml(distTemplate, req.path, search, process.env, seo);
+      res
+        .status(seo.isNotFound ? 404 : 200)
+        .set({ 'Content-Type': 'text/html; charset=utf-8' })
+        .send(rendered);
     });
   }
 

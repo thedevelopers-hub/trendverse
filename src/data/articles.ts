@@ -102,6 +102,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         url: 'https://web.dev/articles/vitals',
       },
     ],
+    faqs: [
+      {
+        question: 'Why do language models slow down when writing token by token?',
+        answer:
+          'During the decode phase, generating each output token requires streaming billions of model weights and KV-cache states from high-bandwidth memory into compute units, making memory bandwidth the primary bottleneck.',
+      },
+      {
+        question: 'What does INT8 or FP8 quantization accomplish?',
+        answer:
+          'Quantization lowers the bit-width used to store model weights, shrinking memory footprint and reducing bytes transferred per token so models serve faster with lower energy demand.',
+      },
+    ],
   },
   {
     id: 'art-maritime-corridors',
@@ -193,6 +205,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         label: 'Convention on Facilitation of International Maritime Traffic (FAL)',
         publisher: 'International Maritime Organization (IMO)',
         url: 'https://www.imo.org/en/OurWork/Facilitation/Pages/Default.aspx',
+      },
+    ],
+    faqs: [
+      {
+        question: 'How much global trade moves by sea?',
+        answer:
+          'According to UNCTAD, maritime transport carries over 80 percent of global merchandise trade by volume using standardized 20-foot and 40-foot ISO containers.',
+      },
+      {
+        question: 'How do digital single-window systems help port efficiency?',
+        answer:
+          'Electronic cargo manifests under the IMO Facilitation Convention synchronize customs clearance and berth schedules ahead of arrival so ships adjust cruising speed and burn less fuel waiting at anchor.',
       },
     ],
   },
@@ -288,6 +312,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         url: 'https://www.oecd.org/en/data/indicators/inflation-cpi.html',
       },
     ],
+    faqs: [
+      {
+        question: 'Why do central banks monitor core inflation alongside headline CPI?',
+        answer:
+          'Core inflation excludes volatile food and energy items, helping central banks gauge persistent price trends because interest-rate adjustments act over multi-quarter lags and cannot directly alter weather or crude oil supply.',
+      },
+      {
+        question: 'Why does personal inflation differ from national CPI?',
+        answer:
+          'Official CPI reflects economy-wide average expenditure weights from household surveys, whereas each household spends different shares on rent, groceries, transport, and healthcare.',
+      },
+    ],
   },
   {
     id: 'art-infrared-space-observatories',
@@ -373,6 +409,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         label: 'ESA Lagrange Points Explained',
         publisher: 'European Space Agency (ESA)',
         url: 'https://www.esa.int/Science_Exploration/Space_Science/What_are_Lagrange_points',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Why do deep-space telescopes observe in infrared rather than visible light alone?',
+        answer:
+          'Cosmological redshift stretches ultraviolet and visible light from early galaxies into infrared wavelengths, and infrared light also penetrates dense interstellar dust clouds.',
+      },
+      {
+        question: 'Why are infrared observatories stationed at the Sun-Earth L2 point?',
+        answer:
+          'From L2, roughly 1.5 million km beyond Earth, the Sun, Earth, and Moon stay on one side of the spacecraft so a sunshield can passively keep detectors cryogenic below 40 Kelvin.',
       },
     ],
   },
@@ -465,6 +513,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         url: 'https://developer.mozilla.org/en-US/docs/Web/Media/DASH_Adaptive_Streaming_for_HTML_5_Video',
       },
     ],
+    faqs: [
+      {
+        question: 'How does adaptive bitrate streaming prevent constant buffering?',
+        answer:
+          'Videos are split into short two-to-six-second segments across multiple resolution tiers; the player monitors bandwidth and switches tiers seamlessly at segment boundaries.',
+      },
+      {
+        question: 'Why are streaming segments friendly to CDN caching?',
+        answer:
+          'Because HLS and MPEG-DASH segments are standard static HTTP files, regional edge servers can cache and serve popular chunks close to millions of concurrent viewers.',
+      },
+    ],
   },
   {
     id: 'art-daylight-urban-architecture',
@@ -547,6 +607,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         label: 'WHO Housing and Health Guidelines',
         publisher: 'World Health Organization (WHO)',
         url: 'https://www.who.int/publications/i/item/9789241550376',
+      },
+    ],
+    faqs: [
+      {
+        question: 'Does bigger exterior glass automatically improve workspace daylighting?',
+        answer:
+          'No. Unshaded glass often causes harsh glare on screens and overheating; effective daylighting relies on light shelves, shading louvers, and high clerestory windows to diffuse light evenly.',
+      },
+      {
+        question: 'How do libraries reduce noise in open reading halls?',
+        answer:
+          'Designers use acoustic zoning—separating active circulation from study bays with vestibules, perforated timber baffles, and sound-absorbing materials.',
       },
     ],
   },
@@ -639,6 +711,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         url: 'https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data',
       },
     ],
+    faqs: [
+      {
+        question: 'What causes Cumulative Layout Shift (CLS) on digital news sites?',
+        answer:
+          'Unsized images and dynamically injected ad slots without reserved container height push surrounding paragraphs down after initial paint.',
+      },
+      {
+        question: 'How can publishers eliminate layout jumps?',
+        answer:
+          'Declare explicit width/height or aspect-ratio geometry in HTML/CSS for media, reserve fixed minimum heights for ad containers, and pair font fallbacks with font-display: swap.',
+      },
+    ],
   },
   {
     id: 'art-compound-interest-and-real-yield',
@@ -720,6 +804,18 @@ export const EVERGREEN_ARTICLES: Article[] = [
         label: 'Compound Interest Calculator & Educational Guide',
         publisher: 'U.S. Securities and Exchange Commission (Investor.gov)',
         url: 'https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator',
+      },
+    ],
+    faqs: [
+      {
+        question: 'How do you calculate real return using the Fisher equation?',
+        answer:
+          'Exact Real Return = ((1 + nominal rate) / (1 + inflation rate)) − 1. For a 6% nominal yield and 4% inflation, (1.06 / 1.04) − 1 equals roughly 1.92% real purchasing-power growth.',
+      },
+      {
+        question: 'Why do small annual fee differences matter over 20 to 30 years?',
+        answer:
+          'Because recurring fees shrink the principal base each year, losing that portion of future compound growth over multi-decade horizons.',
       },
     ],
   },

@@ -2,6 +2,7 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AppRoute } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
+import { useI18n } from '../i18n/index';
 
 interface DeferredSectionProps {
   id: string;
@@ -33,6 +34,7 @@ export const DeferredSection: React.FC<DeferredSectionProps> = ({
   onNavigate,
   children,
 }) => {
+  const { lang } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const [shouldMount, setShouldMount] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
@@ -102,7 +104,7 @@ export const DeferredSection: React.FC<DeferredSectionProps> = ({
           {actionLabel && actionRoute && (
             <div className="mt-5">
               <a
-                href={routeToUrl(actionRoute)}
+                href={routeToUrl(actionRoute, lang)}
                 onClick={(e) => {
                   if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();

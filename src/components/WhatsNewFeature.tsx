@@ -9,6 +9,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { LiveNewsItem, TrendItem } from '../../server/types';
+import { getLocalizedArticles } from '../data/localizedContent';
+import { pickLang, useI18n } from '../i18n/index';
 import { AppRoute, Article } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
 import { formatPublicationTimestamp, formatRelativeTime } from '../utils/timeFormat';
@@ -58,9 +60,12 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
   onUpdateVisitCheckpoint,
   onNavigate,
 }) => {
+  const { lang, t } = useI18n();
   const [activeTab, setActiveTab] = useState<FeedViewTab>('new');
   const [catFilter, setCatFilter] = useState<string>('All');
   const [readFilter, setReadFilter] = useState<'all' | 'unread' | 'read'>('all');
+
+  const localizedArticles = useMemo(() => getLocalizedArticles(lang, articles), [lang, articles]);
 
   const previousVisitMs = visitorState.previousVisitAt
     ? Date.parse(visitorState.previousVisitAt)
@@ -78,12 +83,12 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
       updatedAt: n.publishedAt,
       isInternalSlug: undefined as string | undefined,
     }));
-    const articleRows = articles.map((a) => ({
+    const articleRows = localizedArticles.map((a) => ({
       id: a.id,
       title: a.title,
       category: a.categoryName,
       publisher: a.authorName,
-      url: routeToUrl({ view: 'article', slug: a.slug }),
+      url: routeToUrl({ view: 'article', slug: a.slug }, lang),
       publishedAt: a.publishedAt,
       updatedAt: a.updatedAt,
       isInternalSlug: a.slug,
@@ -91,7 +96,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
     return [...newsRows, ...articleRows].sort(
       (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)
     );
-  }, [liveNews, articles]);
+  }, [liveNews, localizedArticles, lang]);
 
   const newStories = useMemo(() => {
     if (!previousVisitMs || Number.isNaN(previousVisitMs)) {
@@ -109,10 +114,10 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
   }, [trends, previousVisitMs]);
 
   const recentlyUpdatedExplainers = useMemo(() => {
-    return [...articles]
+    return [...localizedArticles]
       .sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
       .slice(0, 3);
-  }, [articles]);
+  }, [localizedArticles]);
 
   const categoriesAvailable = useMemo(() => {
     const set = new Set<string>(['All']);
@@ -148,7 +153,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
   return (
     <section
       id="whats-new-section"
-      aria-label="What's New Since Your Last Visit"
+      aria-label={t.whatsNew.kicker}
       className="mx-auto max-w-[1200px] px-4 sm:px-6 py-12"
     >
       <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 sm:p-8">
@@ -157,52 +162,49 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-2">
               <Clock className="h-4 w-4" aria-hidden="true" />
-              <span>Personal Reader Digest</span>
+              <span>{t.whatsNew.title}</span>
             </div>
 
             {visitorState.isReturningVisitor ? (
               <>
                 {mode === 'page' ? (
                   <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-                    Welcome Back! Here&apos;s What&apos;s New.
+                    {t.whatsNew.kicker}
                   </h1>
                 ) : (
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-                    Welcome Back! Here&apos;s What&apos;s New.
+                    {t.whatsNew.kicker}
                   </h2>
                 )}
                 <p className="mt-1.5 text-sm text-slate-600">
-                  Since your previous visit on{' '}
+                  {pickLang(lang, 'Last checkpoint:', 'पिछला विज़िट:', 'मागील भेट:')}{' '}
                   <strong>
                     {visitorState.previousVisitAt
-                      ? formatPublicationTimestamp(visitorState.previousVisitAt, useUtc)
-                      : 'earlier'}
-                  </strong>
-                  : <span className="font-mono-tabular font-semibold text-blue-600">{newStories.length}</span>{' '}
-                  newly published stories,{' '}
+                      ? formatPublicationTimestamp(visitorState.previousVisitAt, useUtc, lang)
+                      : pickLang(lang, 'earlier', 'पहले', 'पूर्वी')}
+                  </strong>{' '}
+                  · <span className="font-mono-tabular font-semibold text-blue-600">{newStories.length}</span>{' '}
+                  {pickLang(lang, 'new stories', 'नए समाचार', 'नव्या बातम्या')},{' '}
                   <span className="font-mono-tabular font-semibold text-slate-900">{newTrends.length}</span>{' '}
-                  new trending signals, and{' '}
+                  {pickLang(lang, 'trending signals', 'ट्रेंडिंग विषय', 'ट्रेंडिंग विषय')},{' '}
                   <span className="font-mono-tabular font-semibold text-slate-900">
                     {visitorState.savedItems.length}
                   </span>{' '}
-                  saved articles.
+                  {t.whatsNew.savedBtn}
                 </p>
               </>
             ) : (
               <>
                 {mode === 'page' ? (
                   <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-                    Welcome to TRENDVERSE — Today&apos;s Essential Dispatches
+                    {t.whatsNew.kicker}
                   </h1>
                 ) : (
                   <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-                    Welcome to TRENDVERSE — Today&apos;s Essential Dispatches
+                    {t.whatsNew.kicker}
                   </h2>
                 )}
-                <p className="mt-1.5 text-sm text-slate-600">
-                  This appears to be your first visit on this browser. Save stories, mark articles
-                  as read, and your private local digest will track what&apos;s new when you return.
-                </p>
+                <p className="mt-1.5 text-sm text-slate-600">{t.whatsNew.subtitle}</p>
               </>
             )}
           </div>
@@ -213,7 +215,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
               onClick={onUpdateVisitCheckpoint}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 cursor-pointer"
             >
-              Mark Caught Up Now
+              {t.whatsNew.markCheckpointBtn}
             </button>
             <button
               type="button"
@@ -221,11 +223,11 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Clear Local History</span>
+              <span>{t.whatsNew.clearHistoryBtn}</span>
             </button>
             {mode === 'section' && (
               <a
-                href={routeToUrl({ view: 'whats-new' })}
+                href={routeToUrl({ view: 'whats-new' }, lang)}
                 onClick={(e) => {
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -233,7 +235,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500 cursor-pointer"
               >
-                <span>Open Full Digest</span>
+                <span>{t.whatsNew.title}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
@@ -246,21 +248,19 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
             {[
               {
                 id: 'new' as const,
-                label: visitorState.isReturningVisitor
-                  ? `New Since Last Visit (${newStories.length})`
-                  : `Latest Stories (${unifiedFeed.length})`,
+                label: `${t.whatsNew.tabNew} (${visitorState.isReturningVisitor ? newStories.length : unifiedFeed.length})`,
               },
               {
                 id: 'unread' as const,
-                label: `Unread (${unifiedFeed.filter((i) => !visitorState.readMap[i.id]).length})`,
+                label: `${t.whatsNew.tabUnread} (${unifiedFeed.filter((i) => !visitorState.readMap[i.id]).length})`,
               },
               {
                 id: 'saved' as const,
-                label: `Saved (${visitorState.savedItems.length})`,
+                label: `${t.whatsNew.tabSaved} (${visitorState.savedItems.length})`,
               },
               {
                 id: 'history' as const,
-                label: `Reading History (${visitorState.readingHistory.length})`,
+                label: `${t.whatsNew.tabHistory} (${visitorState.readingHistory.length})`,
               },
             ].map((tab) => (
               <button
@@ -288,21 +288,21 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
               >
                 {categoriesAvailable.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {c === 'All' ? t.common.all : c}
                   </option>
                 ))}
               </select>
 
               {activeTab === 'new' && (
                 <select
-                  aria-label="Filter by read status"
+                  aria-label={t.whatsNew.tabUnread}
                   value={readFilter}
                   onChange={(e) => setReadFilter(e.target.value as 'all' | 'unread' | 'read')}
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
                 >
-                  <option value="all">All Statuses</option>
-                  <option value="unread">Unread Only</option>
-                  <option value="read">Read Only</option>
+                  <option value="all">{t.common.all}</option>
+                  <option value="unread">{pickLang(lang, 'Unread Only', 'केवल अपठित', 'फक्त न वाचलेले')}</option>
+                  <option value="read">{pickLang(lang, 'Read Only', 'केवल पठित', 'फक्त वाचलेले')}</option>
                 </select>
               )}
             </div>
@@ -314,9 +314,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
           <div className="space-y-6">
             {displayedStories.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-                {activeTab === 'new' && visitorState.isReturningVisitor
-                  ? 'You are all caught up — no newer dispatches have arrived since your last checkpoint.'
-                  : 'No stories match the selected filters.'}
+                {t.whatsNew.emptyTab}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -340,7 +338,10 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                             {item.category}
                           </span>
                           <span>
-                            {isRead ? 'Read' : 'Unread'} · {formatRelativeTime(item.updatedAt)}
+                            {isRead
+                              ? pickLang(lang, 'Read', 'पठित', 'वाचले')
+                              : pickLang(lang, 'Unread', 'अपठित', 'न वाचलेले')}{' '}
+                            · {formatRelativeTime(item.updatedAt, Date.now(), lang)}
                           </span>
                         </div>
 
@@ -379,7 +380,11 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                             className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                            <span>{isRead ? 'Read' : 'Mark Read'}</span>
+                            <span>
+                              {isRead
+                                ? pickLang(lang, 'Read', 'पठित', 'वाचले')
+                                : pickLang(lang, 'Mark Read', 'पठित चिह्नित करें', 'वाचलेले चिन्हांकित करा')}
+                            </span>
                           </button>
 
                           <button
@@ -392,7 +397,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                             }`}
                           >
                             <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{isSaved ? 'Saved' : 'Save'}</span>
+                            <span>{isSaved ? t.whatsNew.savedBtn : t.whatsNew.saveBtn}</span>
                           </button>
                         </div>
 
@@ -402,10 +407,10 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={() => onMarkRead(item)}
-                            aria-label={`Open full story: ${item.title}`}
+                            aria-label={`${t.common.readStory}: ${item.title}`}
                             className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
                           >
-                            <span>Open</span>
+                            <span>{t.common.readStory}</span>
                             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                           </a>
                         )}
@@ -416,27 +421,26 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
               </div>
             )}
 
-            {/* New Trending Topics & Recently Updated Explainers */}
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 pt-2">
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-                  New Trending Signals
+                  {t.newsCenter.radarTitle}
                 </h3>
                 {newTrends.length === 0 ? (
-                  <p className="text-xs text-slate-500">No new trending topics detected.</p>
+                  <p className="text-xs text-slate-500">{t.newsCenter.radarEmpty}</p>
                 ) : (
                   <ul className="space-y-2 text-xs">
-                    {newTrends.map((t) => (
-                      <li key={t.id} className="flex items-center justify-between gap-2">
+                    {newTrends.map((trend) => (
+                      <li key={trend.id} className="flex items-center justify-between gap-2">
                         <a
-                          href={t.trendsExploreUrl}
+                          href={trend.trendsExploreUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="font-medium text-slate-900 hover:text-blue-600"
                         >
-                          {t.query}
+                          {trend.query}
                         </a>
-                        <span className="font-mono-tabular text-slate-500">{t.approxTraffic}</span>
+                        <span className="font-mono-tabular text-slate-500">{trend.approxTraffic}</span>
                       </li>
                     ))}
                   </ul>
@@ -445,7 +449,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
 
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600 mb-3">
-                  Recently Updated Explainers
+                  {t.article.relatedHeading}
                 </h3>
                 <ul className="space-y-2 text-xs">
                   {recentlyUpdatedExplainers.map((a) => (
@@ -473,8 +477,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
           <div>
             {visitorState.savedItems.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-                No saved articles yet. Click <strong>Save</strong> on any story to bookmark it in
-                your browser.
+                {t.whatsNew.emptyTab}
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -486,7 +489,8 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                     <div>
                       <div className="text-xs text-slate-500 mb-1">
                         <strong className="text-blue-600">{saved.publisher}</strong> ·{' '}
-                        {saved.category} · Saved {formatRelativeTime(saved.savedAt)}
+                        {saved.category} · {t.whatsNew.savedBtn}{' '}
+                        {formatRelativeTime(saved.savedAt, Date.now(), lang)}
                       </div>
                       <h3 className="font-display text-base font-semibold text-slate-900">
                         {saved.isInternalSlug ? (
@@ -517,17 +521,17 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                         onClick={() => onToggleSave(saved)}
                         className="text-rose-600 hover:underline cursor-pointer"
                       >
-                        Remove Bookmark
+                        {t.common.clear}
                       </button>
                       {!saved.isInternalSlug && (
                         <a
                           href={saved.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Open source article: ${saved.title}`}
+                          aria-label={`${t.common.readStory}: ${saved.title}`}
                           className="font-semibold text-blue-600 hover:underline"
                         >
-                          Open Source →
+                          {t.common.readStory} →
                         </a>
                       )}
                     </div>
@@ -543,7 +547,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
           <div>
             {visitorState.readingHistory.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-                Your reading history is empty. Stories you open or mark as read appear here.
+                {t.whatsNew.emptyTab}
               </div>
             ) : (
               <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
@@ -556,7 +560,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
                       <div className="text-sm font-semibold text-slate-900 mt-0.5">{h.title}</div>
                     </div>
                     <span className="text-slate-600 whitespace-nowrap">
-                      Read {formatPublicationTimestamp(h.readAt, useUtc)}
+                      {formatPublicationTimestamp(h.readAt, useUtc, lang)}
                     </span>
                   </div>
                 ))}
@@ -568,11 +572,7 @@ export const WhatsNewFeature: React.FC<WhatsNewFeatureProps> = ({
         {/* Anonymous Privacy Guarantee */}
         <div className="mt-6 pt-4 border-t border-slate-200 flex items-start gap-2 text-xs text-slate-500">
           <Shield className="h-4 w-4 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
-          <span>
-            Privacy Notice: Visit timestamps, saved articles, and reading history stay strictly inside
-            your own browser&apos;s localStorage. TRENDVERSE collects zero personal data and does not
-            track visitors across websites.
-          </span>
+          <span>{t.whatsNew.privacyNote}</span>
         </div>
       </div>
     </section>

@@ -6,6 +6,8 @@ import {
   TrendGeoCode,
 } from '../../server/types';
 import { AppRoute } from '../types/editorial';
+import { pickLang, useI18n } from '../i18n/index';
+import { LanguageCode } from '../i18n/types';
 import { routeToUrl } from '../utils/routes';
 import { trackCtaClick, trackFormSubmit } from '../utils/thirdPartyScripts';
 import { fetchTrendBattle } from '../services/newsroomApi';
@@ -37,11 +39,41 @@ const GEO_CHOICES: Array<{ code: TrendGeoCode; label: string }> = [
   { code: 'BR', label: 'Brazil' },
 ];
 
+function getTrendBattleGeoLabel(code: TrendGeoCode, fallback: string, lang: LanguageCode): string {
+  if (lang === 'en') return fallback;
+  const hiMap: Record<TrendGeoCode, string> = {
+    WORLD: 'विश्वव्यापी',
+    IN: 'भारत',
+    US: 'अमेरिका',
+    GB: 'यूके',
+    CA: 'कनाडा',
+    AU: 'ऑस्ट्रेलिया',
+    JP: 'जापान',
+    DE: 'जर्मनी',
+    FR: 'फ़्रांस',
+    BR: 'ब्राज़ील',
+  };
+  const mrMap: Record<TrendGeoCode, string> = {
+    WORLD: 'जगभरात',
+    IN: 'भारत',
+    US: 'अमेरिका',
+    GB: 'यूके',
+    CA: 'कॅनडा',
+    AU: 'ऑस्ट्रेलिया',
+    JP: 'जपान',
+    DE: 'जर्मनी',
+    FR: 'फ्रान्स',
+    BR: 'ब्राझील',
+  };
+  return lang === 'hi' ? hiMap[code] : mrMap[code];
+}
+
 export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
   mode,
   useUtc,
   onNavigate,
 }) => {
+  const { lang, t } = useI18n();
   const [topicA, setTopicA] = useState('ChatGPT');
   const [topicB, setTopicB] = useState('Google Gemini');
   const [geo, setGeo] = useState<TrendGeoCode>('WORLD');
@@ -64,7 +96,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
     forceRefresh = false
   ) => {
     if (!a.trim() || !b.trim()) {
-      setError('Enter both Topic A and Topic B to compare.');
+      setError(t.trendBattle.inputError);
       return;
     }
     abortRef.current?.abort();
@@ -114,9 +146,9 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
 
   const handleShare = async () => {
     trackCtaClick({ ctaName: 'share_trend_battle', ctaLocation: 'trend_battle' });
-    const shareUrl = `${window.location.origin}/trend-battle`;
+    const shareUrl = `${window.location.origin}${routeToUrl({ view: 'trend-battle' }, lang)}`;
     const summaryText = result
-      ? `TRENDVERSE Trend Battle (${result.geoName}, ${result.range}): ${result.topicA.inputTopic} (Avg ${result.topicA.averageScore}/100) vs ${result.topicB.inputTopic} (Avg ${result.topicB.averageScore}/100) — ${shareUrl}`
+      ? `TRENDVERSE ${t.trendBattle.kicker} (${result.geoName}, ${result.range}): ${result.topicA.inputTopic} (${t.trendBattle.averageScore} ${result.topicA.averageScore}/100) vs ${result.topicB.inputTopic} (${t.trendBattle.averageScore} ${result.topicB.averageScore}/100) — ${shareUrl}`
       : shareUrl;
     try {
       await navigator.clipboard.writeText(summaryText);
@@ -164,20 +196,19 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1.5">
               <Scale className="h-4 w-4" aria-hidden="true" />
-              <span>Trend Battle</span>
+              <span>{t.trendBattle.kicker}</span>
             </div>
             {mode === 'page' ? (
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-                Compare Relative Topic Interest
+                {t.trendBattle.title}
               </h1>
             ) : (
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-slate-900">
-                Compare Relative Topic Interest
+                {t.trendBattle.title}
               </h2>
             )}
             <p className="mt-1.5 text-sm text-slate-600 max-w-2xl">
-              Compare public attention trajectories, peak interest dates, and related search
-              queries using verified Wikimedia Pageviews &amp; Google Suggest data.
+              {t.trendBattle.subtitle}
             </p>
           </div>
 
@@ -192,17 +223,17 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
               ) : (
                 <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>{copiedShare ? 'Summary Copied' : 'Share Comparison'}</span>
+              <span>{copiedShare ? t.trendBattle.copiedShare : t.trendBattle.shareBtn}</span>
             </button>
 
             {mode === 'section' && (
               <a
-                href={routeToUrl({ view: 'trend-battle' })}
+                href={routeToUrl({ view: 'trend-battle' }, lang)}
                 onClick={(e) => {
                   trackCtaClick({
                     ctaName: 'open_trend_battle_page',
                     ctaLocation: 'trend_battle',
-                    destination: '/trend-battle',
+                    destination: routeToUrl({ view: 'trend-battle' }, lang),
                   });
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -210,7 +241,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b1324] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
               >
-                <span>Open Trend Battle Page</span>
+                <span>{t.trendBattle.kicker}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
@@ -219,7 +250,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
 
         {/* Preset Battles */}
         <div className="mb-5 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-slate-600 font-medium">Examples:</span>
+          <span className="text-slate-600 font-medium">{t.trendBattle.presetsLabel}:</span>
           {BATTLE_PRESETS.map((preset) => (
             <button
               key={preset.label}
@@ -243,7 +274,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
         >
           <div className="lg:col-span-3">
             <label htmlFor="battle-topic-a" className="block text-[11px] font-medium text-slate-600 mb-1">
-              Topic A (Blue)
+              {t.trendBattle.topicALabel}
             </label>
             <input
               id="battle-topic-a"
@@ -257,7 +288,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
 
           <div className="lg:col-span-3">
             <label htmlFor="battle-topic-b" className="block text-[11px] font-medium text-slate-600 mb-1">
-              Topic B (Amber)
+              {t.trendBattle.topicBLabel}
             </label>
             <input
               id="battle-topic-b"
@@ -271,7 +302,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
 
           <div className="lg:col-span-2">
             <label htmlFor="battle-geo" className="block text-[11px] font-medium text-slate-600 mb-1">
-              Country / Edition
+              {t.trendBattle.regionLabel}
             </label>
             <select
               id="battle-geo"
@@ -281,7 +312,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
             >
               {GEO_CHOICES.map((g) => (
                 <option key={g.code} value={g.code}>
-                  {g.label}
+                  {getTrendBattleGeoLabel(g.code, g.label, lang)}
                 </option>
               ))}
             </select>
@@ -289,7 +320,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
 
           <div className="lg:col-span-2">
             <label htmlFor="battle-range" className="block text-[11px] font-medium text-slate-600 mb-1">
-              Date Range
+              {t.trendBattle.rangeLabel}
             </label>
             <select
               id="battle-range"
@@ -297,9 +328,9 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
               onChange={(e) => setRange(e.target.value as TrendBattleRange)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
             >
-              <option value="7d">Last 7 Days</option>
-              <option value="30d">Last 30 Days</option>
-              <option value="90d">Last 90 Days</option>
+              <option value="7d">{pickLang(lang, 'Last 7 Days', 'पिछले 7 दिन', 'मागील ७ दिवस')}</option>
+              <option value="30d">{pickLang(lang, 'Last 30 Days', 'पिछले 30 दिन', 'मागील ३० दिवस')}</option>
+              <option value="90d">{pickLang(lang, 'Last 90 Days', 'पिछले 90 दिन', 'मागील ९० दिवस')}</option>
             </select>
           </div>
 
@@ -309,7 +340,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
               disabled={loading}
               className="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
             >
-              {loading ? 'Comparing...' : 'Compare'}
+              {loading ? t.trendBattle.comparingBtn : t.trendBattle.compareBtn}
             </button>
           </div>
         </form>
@@ -351,13 +382,13 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                   {[
                     {
-                      label: 'Topic A',
+                      label: t.trendBattle.topicALabel,
                       data: result.topicA,
                       accent: 'bg-blue-600',
                       textAccent: 'text-blue-600',
                     },
                     {
-                      label: 'Topic B',
+                      label: t.trendBattle.topicBLabel,
                       data: result.topicB,
                       accent: 'bg-amber-500',
                       textAccent: 'text-amber-700',
@@ -380,7 +411,7 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
                                 rel="noopener noreferrer"
                                 className="hover:underline text-slate-700"
                               >
-                                Entity: {side.data.resolvedEntity}
+                                {side.data.resolvedEntity}
                               </a>
                             </>
                           )}
@@ -393,19 +424,19 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
                         )}
                         {side.data.trendingTodayTraffic && (
                           <p className="mt-1 text-xs font-medium text-blue-600">
-                            Google Trends RSS today: {side.data.trendingTodayTraffic}
+                            Google Trends RSS: {side.data.trendingTodayTraffic}
                           </p>
                         )}
                       </div>
 
                       <div className="text-right shrink-0">
-                        <div className="text-[11px] text-slate-600">Avg Relative Index</div>
+                        <div className="text-[11px] text-slate-600">{t.trendBattle.averageScore}</div>
                         <div className={`font-mono-tabular text-2xl font-bold ${side.textAccent}`}>
                           {side.data.available ? `${side.data.averageScore}/100` : 'N/A'}
                         </div>
                         {side.data.peakDate && (
                           <div className="text-[11px] text-slate-600 font-mono-tabular">
-                            Peak {side.data.peakScore} on {side.data.peakDate}
+                            {t.trendBattle.peakScore} {side.data.peakScore} · {side.data.peakDate}
                           </div>
                         )}
                       </div>
@@ -597,8 +628,8 @@ export const TrendBattleFeature: React.FC<TrendBattleFeatureProps> = ({
                 {/* Source Transparency Footer */}
                 <div className="text-xs text-slate-500 space-y-1 border-t border-slate-200 pt-4">
                   <p>
-                    <strong>Data Sources:</strong> {result.sourceName} · Updated{' '}
-                    {formatPublicationTimestamp(result.lastUpdated, useUtc)}
+                    <strong>{t.trendBattle.methodologyHeading}:</strong> {result.sourceName} ·{' '}
+                    {t.common.updated} {formatPublicationTimestamp(result.lastUpdated, useUtc, lang)}
                   </p>
                   <p>{result.googleTrendsApiNote}</p>
                 </div>

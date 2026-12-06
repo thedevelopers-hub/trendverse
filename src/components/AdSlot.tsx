@@ -5,6 +5,7 @@ import {
   getNormalizedAdSenseClientId,
   isAdSenseActive,
 } from '../utils/thirdPartyScripts';
+import { useI18n } from '../i18n/index';
 
 interface AdSlotProps {
   variant: 'leaderboard' | 'rectangle' | 'in-article';
@@ -19,6 +20,7 @@ interface AdSlotProps {
  *   renders a CLS-safe container labeled "Advertisement" with a real <ins class="adsbygoogle"> unit.
  */
 export const AdSlot: React.FC<AdSlotProps> = ({ variant, slotName }) => {
+  const { t } = useI18n();
   const adClient = getNormalizedAdSenseClientId();
   const adSlotId = getAdSenseSlotId(variant);
   const enabled = isAdSenseActive();
@@ -57,11 +59,11 @@ export const AdSlot: React.FC<AdSlotProps> = ({ variant, slotName }) => {
   if (enabled && adClient && adSlotId && advertisingConsent) {
     return (
       <aside
-        aria-label={`Advertisement: ${slotName}`}
+        aria-label={`${t.common.advertisement}: ${slotName}`}
         className={`w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2.5 flex flex-col items-center justify-center ${heightClass}`}
       >
         <span className="mb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-slate-500">
-          Advertisement
+          {t.common.advertisement}
         </span>
         <ins
           className="adsbygoogle block w-full"
@@ -79,14 +81,14 @@ export const AdSlot: React.FC<AdSlotProps> = ({ variant, slotName }) => {
   if (showPreview) {
     return (
       <aside
-        aria-label={`Reserved Advertisement Placement: ${slotName}`}
+        aria-label={`${t.common.advertisement}: ${slotName}`}
         className={`w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 flex flex-col items-center justify-center text-center ${heightClass}`}
       >
         <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-slate-500">
-          Advertisement
+          {t.common.advertisement}
         </span>
         <p className="mt-1 text-xs text-slate-600">
-          Layout Preview Container ({slotName})
+          {t.common.adSlotNote} ({slotName})
         </p>
       </aside>
     );

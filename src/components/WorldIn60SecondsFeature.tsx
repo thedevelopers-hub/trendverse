@@ -17,6 +17,7 @@ import { routeToUrl } from '../utils/routes';
 import { syncLiveNewsSchema } from '../utils/seo';
 import { trackCtaClick } from '../utils/thirdPartyScripts';
 import { formatPublicationTimestamp, getArticleFreshnessLabel } from '../utils/timeFormat';
+import { LanguageCode, pickLang, useI18n } from '../i18n/index';
 
 interface WorldIn60SecondsFeatureProps {
   mode: 'section' | 'page';
@@ -64,6 +65,40 @@ const CATEGORY_PREFS = [
   'Climate',
 ];
 
+function getCountryPrefLabel(c: string, lang: LanguageCode): string {
+  const map: Record<string, [string, string]> = {
+    'All Countries': ['सभी देश', 'सर्व देश'],
+    India: ['भारत', 'भारत'],
+    'United States': ['संयुक्त राज्य अमेरिका', 'अमेरिका'],
+    'United Kingdom': ['यूनाइटेड किंगडम', 'युनायटेड किंगडम'],
+    Global: ['वैश्विक', 'जागतिक'],
+    Australia: ['ऑस्ट्रेलिया', 'ऑस्ट्रेलिया'],
+    Japan: ['जापान', 'जपान'],
+    Germany: ['जर्मनी', 'जर्मनी'],
+    France: ['फ्रांस', 'फ्रान्स'],
+    Canada: ['कनाडा', 'कॅनडा'],
+  };
+  if (lang === 'en') return c;
+  return lang === 'hi' ? map[c]?.[0] ?? c : map[c]?.[1] ?? c;
+}
+
+function getCategoryPrefLabel(c: string, lang: LanguageCode): string {
+  const map: Record<string, [string, string]> = {
+    'All Categories': ['सभी श्रेणियाँ', 'सर्व विभाग'],
+    World: ['विश्व', 'जग'],
+    India: ['भारत', 'भारत'],
+    Technology: ['प्रौद्योगिकी', 'तंत्रज्ञान'],
+    'Artificial Intelligence': ['आर्टिफिशियल इंटेलिजेंस', 'कृत्रिम बुद्धिमत्ता (AI)'],
+    Business: ['व्यापार', 'व्यवसाय'],
+    Science: ['विज्ञान', 'विज्ञान'],
+    Space: ['अंतरिक्ष', 'अंतराळ'],
+    Entertainment: ['मनोरंजन', 'मनोरंजन'],
+    Climate: ['जलवायु', 'हवामान'],
+  };
+  if (lang === 'en') return c;
+  return lang === 'hi' ? map[c]?.[0] ?? c : map[c]?.[1] ?? c;
+}
+
 export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = ({
   mode,
   briefing,
@@ -83,6 +118,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
   savedDraftUrls,
   onNavigate,
 }) => {
+  const { lang, meta, t } = useI18n();
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceUri, setSelectedVoiceUri] = useState('');
   const [playbackRate, setPlaybackRate] = useState(1);
@@ -99,19 +135,27 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
     if (!speechSupported) return;
     const loadVoices = () => {
       const available = window.speechSynthesis.getVoices();
-      const englishOrAll = available.filter((v) => v.lang.startsWith('en'));
-      const list = englishOrAll.length > 0 ? englishOrAll : available;
+      const langPrefix = meta.inLanguage.toLowerCase();
+      const matchingLang = available.filter((v) => v.lang.toLowerCase().startsWith(langPrefix));
+      const englishFallback = available.filter((v) => v.lang.toLowerCase().startsWith('en'));
+      const list =
+        matchingLang.length > 0
+          ? matchingLang
+          : englishFallback.length > 0
+          ? englishFallback
+          : available;
       setVoices(list);
-      if (!selectedVoiceUri && list[0]) {
-        setSelectedVoiceUri(list[0].voiceURI);
-      }
+      setSelectedVoiceUri((prev) => {
+        if (prev && list.some((v) => v.voiceURI === prev)) return prev;
+        return list[0]?.voiceURI || '';
+      });
     };
     loadVoices();
     window.speechSynthesis.onvoiceschanged = loadVoices;
     return () => {
       window.speechSynthesis.onvoiceschanged = null;
     };
-  }, [speechSupported, selectedVoiceUri]);
+  }, [speechSupported, meta.inLanguage]);
 
   const stopAudio = () => {
     queueCancelledRef.current = true;
@@ -147,7 +191,8 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
           publisher: story.sourceName,
           section: story.category,
           description: story.summary,
-        }))
+        })),
+        lang
       );
     } else if (briefing.fallbackArticles && briefing.fallbackArticles.length > 0) {
       syncLiveNewsSchema(
@@ -158,27 +203,39 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
           publisher: art.publisher,
           section: art.category,
           description: art.summary,
-        }))
+        })),
+        lang
       );
     } else {
-      syncLiveNewsSchema(null);
+      syncLiveNewsSchema(null, lang);
     }
     return () => {
-      syncLiveNewsSchema(null);
+      syncLiveNewsSchema(null, lang);
     };
-  }, [mode, briefing]);
+  }, [mode, briefing, lang]);
 
   const speakSegments = useMemo(() => {
     if (!briefing) return [];
+    const speakLang = briefing.language || lang;
     if (briefing.aiAvailable && !briefing.fallbackMode && briefing.stories.length > 0) {
       return [
         {
           index: -1,
-          text: `Your World in 60 Seconds for ${briefing.briefingDate}. ${briefing.overview}`,
+          text: pickLang(
+            speakLang,
+            `Your World in 60 Seconds for ${briefing.briefingDate}. ${briefing.overview}`,
+            `60 सेकंड में दुनिया, ${briefing.briefingDate}। ${briefing.overview}`,
+            `६० सेकंदांत जग, ${briefing.briefingDate}. ${briefing.overview}`
+          ),
         },
         ...briefing.stories.map((s, idx) => ({
           index: idx,
-          text: `Story ${idx + 1}: ${s.headline}. ${s.summary} Why this matters: ${s.whyItMatters}`,
+          text: pickLang(
+            speakLang,
+            `Story ${idx + 1}: ${s.headline}. ${s.summary} Why this matters: ${s.whyItMatters}`,
+            `समाचार ${idx + 1}: ${s.headline}। ${s.summary} यह क्यों महत्वपूर्ण है: ${s.whyItMatters}`,
+            `बातमी ${idx + 1}: ${s.headline}. ${s.summary} हे का महत्त्वाचे आहे: ${s.whyItMatters}`
+          ),
         })),
       ];
     }
@@ -186,16 +243,26 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
       return [
         {
           index: -1,
-          text: `Verified live RSS headlines for ${briefing.countryPreference}, ${briefing.categoryPreference}.`,
+          text: pickLang(
+            speakLang,
+            `Verified live RSS headlines for ${briefing.countryPreference}, ${briefing.categoryPreference}.`,
+            `${getCountryPrefLabel(briefing.countryPreference, 'hi')}, ${getCategoryPrefLabel(briefing.categoryPreference, 'hi')} के सत्यापित लाइव RSS समाचार।`,
+            `${getCountryPrefLabel(briefing.countryPreference, 'mr')}, ${getCategoryPrefLabel(briefing.categoryPreference, 'mr')} साठी पडताळलेले थेट RSS मथळे.`
+          ),
         },
         ...briefing.fallbackArticles.map((article, idx) => ({
           index: idx,
-          text: `Headline ${idx + 1} from ${article.publisher}: ${article.title}. ${article.summary}`,
+          text: pickLang(
+            speakLang,
+            `Headline ${idx + 1} from ${article.publisher}: ${article.title}. ${article.summary}`,
+            `${article.publisher} से सुर्खी ${idx + 1}: ${article.title}। ${article.summary}`,
+            `${article.publisher} कडून मथळा ${idx + 1}: ${article.title}. ${article.summary}`
+          ),
         })),
       ];
     }
     return [];
-  }, [briefing]);
+  }, [briefing, lang]);
 
   const handlePlay = () => {
     if (!speechSupported || speakSegments.length === 0) return;
@@ -222,6 +289,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
       const seg = speakSegments[pos];
       setActiveSpokenIndex(seg.index);
       const utter = new SpeechSynthesisUtterance(seg.text);
+      utter.lang = chosenVoice?.lang || meta.bcp47;
       if (chosenVoice) utter.voice = chosenVoice;
       utter.rate = playbackRate;
       utter.onend = () => {
@@ -247,11 +315,12 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
 
   const visibleStories =
     mode === 'section' ? (briefing?.stories ?? []).slice(0, 6) : briefing?.stories ?? [];
+  const briefingHref = routeToUrl({ view: 'briefing' }, lang);
 
   return (
     <section
       id="world-in-60-seconds"
-      aria-label="Your World in 60 Seconds"
+      aria-label={t.briefing.kicker}
       className={mode === 'page' ? 'mx-auto max-w-[1200px] px-4 sm:px-6 py-10' : 'mx-auto max-w-[1200px] px-4 sm:px-6 py-12'}
     >
       <div className="rounded-2xl border border-slate-200 bg-[#0b1324] text-white p-6 sm:p-8">
@@ -260,20 +329,19 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-400 mb-2">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span>Your World in 60 Seconds</span>
+              <span>{t.briefing.kicker}</span>
             </div>
             {mode === 'page' ? (
               <h1 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-                Daily Global News Briefing &amp; Audio Digest
+                {t.briefing.title}
               </h1>
             ) : (
               <h2 className="font-display text-2xl sm:text-3xl font-semibold text-white">
-                Daily Global News Briefing &amp; Audio Digest
+                {t.briefing.title}
               </h2>
             )}
             <p className="mt-1.5 text-sm text-slate-300 max-w-2xl">
-              5 to 10 verified developments synthesized strictly from live RSS feeds with source
-              links, actual publication timestamps, and browser text-to-speech playback.
+              {t.briefing.subtitle}
             </p>
           </div>
 
@@ -284,17 +352,19 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3.5 py-2.5 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
             >
               <History className="h-4 w-4" aria-hidden="true" />
-              <span>History ({history.length})</span>
+              <span>
+                {pickLang(lang, 'History', 'इतिहास', 'इतिहास')} ({history.length})
+              </span>
             </button>
 
             {mode === 'section' && (
               <a
-                href={routeToUrl({ view: 'briefing' })}
+                href={briefingHref}
                 onClick={(e) => {
                   trackCtaClick({
                     ctaName: 'open_60s_page',
                     ctaLocation: 'world_in_60s',
-                    destination: '/briefing',
+                    destination: briefingHref,
                   });
                   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                   e.preventDefault();
@@ -302,7 +372,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3.5 py-2.5 text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
               >
-                <span>Dedicated Page</span>
+                <span>{pickLang(lang, 'Dedicated Page', 'पूर्ण पृष्ठ', 'स्वतंत्र पृष्ठ')}</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
@@ -317,7 +387,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-              <span>{loading ? 'Synthesizing...' : 'Generate 60s Briefing'}</span>
+              <span>{loading ? t.briefing.generatingBtn : t.briefing.generateBtn}</span>
             </button>
           </div>
         </div>
@@ -325,7 +395,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
         {/* Country, Category & Story Count Preferences */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 mb-6 rounded-xl border border-white/10 bg-[#13203b]/60 p-4">
           <label className="text-xs text-slate-300">
-            <span className="block text-[11px] text-slate-400 mb-1">Country / Region Focus</span>
+            <span className="block text-[11px] text-slate-400 mb-1">{t.briefing.countryLabel}</span>
             <select
               value={countryPref}
               onChange={(e) => onChangeCountry(e.target.value)}
@@ -333,14 +403,14 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
             >
               {COUNTRY_PREFS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {getCountryPrefLabel(c, lang)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="text-xs text-slate-300">
-            <span className="block text-[11px] text-slate-400 mb-1">Category Focus</span>
+            <span className="block text-[11px] text-slate-400 mb-1">{t.briefing.categoryLabel}</span>
             <select
               value={categoryPref}
               onChange={(e) => onChangeCategory(e.target.value)}
@@ -348,22 +418,22 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
             >
               {CATEGORY_PREFS.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {getCategoryPrefLabel(c, lang)}
                 </option>
               ))}
             </select>
           </label>
 
           <label className="text-xs text-slate-300">
-            <span className="block text-[11px] text-slate-400 mb-1">Briefing Length</span>
+            <span className="block text-[11px] text-slate-400 mb-1">{t.briefing.countLabel}</span>
             <select
               value={countPref}
               onChange={(e) => onChangeCount(Number(e.target.value))}
               className="w-full rounded-lg border border-white/15 bg-[#0b1324] px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"
             >
-              <option value={5}>5 Key Developments</option>
-              <option value={7}>7 Key Developments</option>
-              <option value={10}>10 Key Developments</option>
+              <option value={5}>5 {t.briefing.storiesUnit}</option>
+              <option value={7}>7 {t.briefing.storiesUnit}</option>
+              <option value={10}>10 {t.briefing.storiesUnit}</option>
             </select>
           </label>
         </div>
@@ -373,7 +443,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
           <div className="mb-6 rounded-xl border border-white/10 bg-[#060b16] p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Daily Briefing History (Saved Locally)
+                {t.briefing.historyTitle}
               </h3>
               {history.length > 0 && (
                 <button
@@ -381,13 +451,18 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                   onClick={onClearHistory}
                   className="text-xs text-slate-400 hover:text-white cursor-pointer"
                 >
-                  Clear History
+                  {t.briefing.clearHistoryBtn}
                 </button>
               )}
             </div>
             {history.length === 0 ? (
               <p className="text-xs text-slate-400">
-                No past briefings stored yet. Generated briefings are saved here automatically.
+                {pickLang(
+                  lang,
+                  'No past briefings stored yet. Generated briefings are saved here automatically.',
+                  'अभी कोई पिछला सारांश सहेजा नहीं गया है। तैयार किए गए सारांश स्वतः यहाँ सहेजे जाते हैं।',
+                  'अद्याप कोणताही मागील सारांश साठवलेला नाही. तयार केलेले सारांश येथे आपोआप साठवले जातात.'
+                )}
               </p>
             ) : (
               <div className="flex flex-wrap gap-2">
@@ -403,10 +478,10 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                     }`}
                   >
                     <div className="font-semibold">
-                      {item.briefingDate} · {item.stories.length} stories
+                      {item.briefingDate} · {item.stories.length} {t.briefing.storiesUnit}
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {item.countryPreference} / {item.categoryPreference}
+                      {getCountryPrefLabel(item.countryPreference, lang)} / {getCategoryPrefLabel(item.categoryPreference, lang)}
                     </div>
                   </button>
                 ))}
@@ -430,9 +505,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
         {/* Empty / Prompt State */}
         {!briefing && !loading && (
           <div className="rounded-xl border border-white/10 bg-white/5 p-6 text-sm text-slate-300">
-            Select your country or category preferences above and click{' '}
-            <strong>Generate 60s Briefing</strong> to build today&apos;s verified global digest with
-            browser audio playback.
+            {t.briefing.emptyPrompt}
           </div>
         )}
 
@@ -443,12 +516,12 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               <div>
                 <p className="font-semibold">
                   {briefing.fallbackArticles && briefing.fallbackArticles.length > 0
-                    ? '60-Second AI Summary Temporarily Unavailable · Verified RSS Feed Active'
-                    : '60-Second Briefing Unavailable'}
+                    ? t.briefing.fallbackBadge
+                    : pickLang(lang, '60-Second Briefing Unavailable', '60-सेकंड सारांश अनुपलब्ध', '६०-सेकंद सारांश अनुपलब्ध')}
                 </p>
                 <p className="mt-1 text-xs text-amber-200/90">
                   {briefing.errorMessage ||
-                    'Unable to generate AI summary right now. Verified matching RSS headlines remain available below.'}
+                    t.briefing.translatedSummaryNotice}
                 </p>
               </div>
               <button
@@ -458,7 +531,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                 className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50 shrink-0 self-start sm:self-auto cursor-pointer"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Retry Briefing</span>
+                <span>{t.common.retry}</span>
               </button>
             </div>
 
@@ -466,10 +539,10 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-[#13203b]/80 px-4 py-3 text-xs text-slate-200">
                   <span className="font-semibold text-slate-100">
-                    {briefing.label} · {briefing.countryPreference} · {briefing.categoryPreference} ({briefing.fallbackArticles.length} verified matching {briefing.fallbackArticles.length === 1 ? 'story' : 'stories'})
+                    {t.briefing.fallbackBadge} · {getCountryPrefLabel(briefing.countryPreference, lang)} · {getCategoryPrefLabel(briefing.categoryPreference, lang)} ({briefing.fallbackArticles.length} {t.briefing.storiesUnit})
                   </span>
                   <span className="text-slate-300">
-                    Retrieved: {formatPublicationTimestamp(briefing.generatedAt, useUtc)}
+                    {formatPublicationTimestamp(briefing.generatedAt, useUtc, lang)}
                   </span>
                 </div>
 
@@ -481,11 +554,11 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                 <div className="rounded-xl border border-white/15 bg-[#13203b] p-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Volume2 className="h-4 w-4 text-blue-400 shrink-0" aria-hidden="true" />
-                    <span className="text-xs font-semibold text-white mr-1">Audio RSS Reader:</span>
+                    <span className="text-xs font-semibold text-white mr-1">{t.briefing.listenTitle}:</span>
 
                     {!speechSupported ? (
                       <span className="text-xs text-slate-400">
-                        Text-to-speech is not supported by this browser environment.
+                        {t.briefing.speechUnsupported}
                       </span>
                     ) : (
                       <>
@@ -499,7 +572,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                           className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                         >
                           <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{audioStatus === 'paused' ? 'Resume' : 'Play'}</span>
+                          <span>{audioStatus === 'paused' ? t.briefing.resumeBtn : t.briefing.playBtn}</span>
                         </button>
 
                         <button
@@ -509,7 +582,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-40 cursor-pointer"
                         >
                           <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Pause</span>
+                          <span>{t.briefing.pauseBtn}</span>
                         </button>
 
                         <button
@@ -519,7 +592,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                           className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
                         >
                           <Square className="h-3 w-3" aria-hidden="true" />
-                          <span>Stop</span>
+                          <span>{t.briefing.stopBtn}</span>
                         </button>
                       </>
                     )}
@@ -528,15 +601,15 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                   {speechSupported && (
                     <div className="flex flex-wrap items-center gap-3 text-xs">
                       <label className="flex items-center gap-1.5 text-slate-300">
-                        <span>Voice:</span>
+                        <span>{t.briefing.voiceLabel}:</span>
                         <select
-                          aria-label="Select text-to-speech voice"
+                          aria-label={t.briefing.voiceLabel}
                           value={selectedVoiceUri}
                           onChange={(e) => setSelectedVoiceUri(e.target.value)}
                           className="max-w-[180px] rounded border border-white/15 bg-[#0b1324] px-2 py-1 text-xs text-white focus:outline-none"
                         >
                           {voices.length === 0 ? (
-                            <option value="">Default System Voice</option>
+                            <option value="">{pickLang(lang, 'Default System Voice', 'सिस्टम आवाज़', 'सिस्टम आवाज')}</option>
                           ) : (
                             voices.map((v) => (
                               <option key={v.voiceURI} value={v.voiceURI}>
@@ -548,9 +621,9 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                       </label>
 
                       <label className="flex items-center gap-1.5 text-slate-300">
-                        <span>Speed:</span>
+                        <span>{t.briefing.speedLabel}:</span>
                         <select
-                          aria-label="Select audio playback speed"
+                          aria-label={t.briefing.speedLabel}
                           value={playbackRate}
                           onChange={(e) => setPlaybackRate(Number(e.target.value))}
                           className="rounded border border-white/15 bg-[#0b1324] px-2 py-1 text-xs text-white focus:outline-none"
@@ -587,13 +660,13 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                               <span className="font-mono-tabular font-semibold text-blue-400">
                                 {String(idx + 1).padStart(2, '0')}
                               </span>{' '}
-                              · Verified RSS · {article.category} · {article.countryTag}
+                              · RSS · {article.category} · {article.countryTag}
                             </span>
                             <span>
                               <time dateTime={article.publishedAt}>
-                                {formatPublicationTimestamp(article.publishedAt, useUtc)}
+                                {formatPublicationTimestamp(article.publishedAt, useUtc, lang)}
                               </time>{' '}
-                              · {getArticleFreshnessLabel(article.publishedAt)}
+                              · {getArticleFreshnessLabel(article.publishedAt, Date.now(), lang)}
                             </span>
                           </div>
 
@@ -635,7 +708,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                             className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 cursor-pointer"
                           >
                             <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>{alreadySaved ? 'In Editorial Drafts' : 'Queue for Human Review'}</span>
+                            <span>{alreadySaved ? t.briefing.savedDraftBtn : t.briefing.saveToDraftsBtn}</span>
                           </button>
                         </div>
                       </article>
@@ -645,7 +718,12 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               </div>
             ) : (
               <div className="rounded-xl border border-white/10 bg-white/5 p-5 text-xs text-slate-300">
-                0 verified matching stories found for {briefing.countryPreference} · {briefing.categoryPreference}. Try broadening the country or category filter above rather than displaying unrelated international stories.
+                {pickLang(
+                  lang,
+                  `0 verified matching stories found for ${briefing.countryPreference} · ${briefing.categoryPreference}. Try broadening the country or category filter above.`,
+                  `${getCountryPrefLabel(briefing.countryPreference, 'hi')} · ${getCategoryPrefLabel(briefing.categoryPreference, 'hi')} के लिए 0 सत्यापित समाचार मिले। कृपया ऊपर फ़िल्टर व्यापक करें।`,
+                  `${getCountryPrefLabel(briefing.countryPreference, 'mr')} · ${getCategoryPrefLabel(briefing.categoryPreference, 'mr')} साठी ० पडताळलेल्या बातम्या आढळल्या. कृपया वरील फिल्टर बदला.`
+                )}
               </div>
             )}
           </div>
@@ -657,11 +735,10 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
             {/* Metadata & AI Label */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-400/25 bg-blue-950/40 px-4 py-3 text-xs text-slate-200">
               <span className="font-semibold text-blue-300">
-                {briefing.label} · {briefing.countryPreference} · {briefing.categoryPreference} ({briefing.stories.length} stories)
+                {t.briefing.aiReadyBadge} · {getCountryPrefLabel(briefing.countryPreference, lang)} · {getCategoryPrefLabel(briefing.categoryPreference, lang)} ({briefing.stories.length} {t.briefing.storiesUnit})
               </span>
               <span className="text-slate-300">
-                Date: {briefing.briefingDate} · Generated:{' '}
-                {formatPublicationTimestamp(briefing.generatedAt, useUtc)}
+                {briefing.briefingDate} · {formatPublicationTimestamp(briefing.generatedAt, useUtc, lang)}
               </span>
             </div>
 
@@ -669,15 +746,17 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               <p className="text-xs text-slate-400">{briefing.note}</p>
             )}
 
+            <p className="text-[11px] text-slate-400">{t.briefing.aiSummaryNote}</p>
+
             {/* Browser Text-to-Speech Audio Controls */}
             <div className="rounded-xl border border-white/15 bg-[#13203b] p-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap items-center gap-2.5">
                 <Volume2 className="h-4 w-4 text-blue-400 shrink-0" aria-hidden="true" />
-                <span className="text-xs font-semibold text-white mr-1">Audio Briefing:</span>
+                <span className="text-xs font-semibold text-white mr-1">{t.briefing.listenTitle}:</span>
 
                 {!speechSupported ? (
                   <span className="text-xs text-slate-400">
-                    Text-to-speech is not supported by this browser environment.
+                    {t.briefing.speechUnsupported}
                   </span>
                 ) : (
                   <>
@@ -691,7 +770,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                       className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                     >
                       <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{audioStatus === 'paused' ? 'Resume' : 'Play'}</span>
+                      <span>{audioStatus === 'paused' ? t.briefing.resumeBtn : t.briefing.playBtn}</span>
                     </button>
 
                     <button
@@ -701,7 +780,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                       className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/10 disabled:opacity-40 cursor-pointer"
                     >
                       <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Pause</span>
+                      <span>{t.briefing.pauseBtn}</span>
                     </button>
 
                     <button
@@ -711,7 +790,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                       className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
                     >
                       <Square className="h-3 w-3" aria-hidden="true" />
-                      <span>Stop</span>
+                      <span>{t.briefing.stopBtn}</span>
                     </button>
                   </>
                 )}
@@ -720,15 +799,15 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
               {speechSupported && (
                 <div className="flex flex-wrap items-center gap-3 text-xs">
                   <label className="flex items-center gap-1.5 text-slate-300">
-                    <span>Voice:</span>
+                    <span>{t.briefing.voiceLabel}:</span>
                     <select
-                      aria-label="Select text-to-speech voice"
+                      aria-label={t.briefing.voiceLabel}
                       value={selectedVoiceUri}
                       onChange={(e) => setSelectedVoiceUri(e.target.value)}
                       className="max-w-[180px] rounded border border-white/15 bg-[#0b1324] px-2 py-1 text-xs text-white focus:outline-none"
                     >
                       {voices.length === 0 ? (
-                        <option value="">Default System Voice</option>
+                        <option value="">{pickLang(lang, 'Default System Voice', 'सिस्टम आवाज़', 'सिस्टम आवाज')}</option>
                       ) : (
                         voices.map((v) => (
                           <option key={v.voiceURI} value={v.voiceURI}>
@@ -740,9 +819,9 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                   </label>
 
                   <label className="flex items-center gap-1.5 text-slate-300">
-                    <span>Speed:</span>
+                    <span>{t.briefing.speedLabel}:</span>
                     <select
-                      aria-label="Select audio playback speed"
+                      aria-label={t.briefing.speedLabel}
                       value={playbackRate}
                       onChange={(e) => setPlaybackRate(Number(e.target.value))}
                       className="rounded border border-white/15 bg-[#0b1324] px-2 py-1 text-xs text-white focus:outline-none"
@@ -792,9 +871,9 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                         </span>
                         <span>
                           <time dateTime={story.publishedAt}>
-                            {formatPublicationTimestamp(story.publishedAt, useUtc)}
+                            {formatPublicationTimestamp(story.publishedAt, useUtc, lang)}
                           </time>{' '}
-                          · {getArticleFreshnessLabel(story.publishedAt)}
+                          · {getArticleFreshnessLabel(story.publishedAt, Date.now(), lang)}
                         </span>
                       </div>
 
@@ -805,12 +884,16 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                       <p className="text-xs leading-relaxed text-slate-200">{story.summary}</p>
 
                       <p className="text-xs leading-relaxed text-slate-300">
-                        <strong className="text-white">Why this matters:</strong>{' '}
+                        <strong className="text-white">
+                          {pickLang(lang, 'Why this matters:', 'यह क्यों महत्वपूर्ण है:', 'हे का महत्त्वाचे आहे:')}
+                        </strong>{' '}
                         {story.whyItMatters}
                       </p>
 
                       <p className="text-[11px] leading-relaxed text-slate-400">
-                        <strong className="text-slate-300">What happens next:</strong>{' '}
+                        <strong className="text-slate-300">
+                          {pickLang(lang, 'What happens next:', 'आगे क्या होगा:', 'पुढे काय होईल:')}
+                        </strong>{' '}
                         {story.whatHappensNext}
                       </p>
                     </div>
@@ -846,7 +929,7 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                         className="inline-flex items-center gap-1 rounded-md border border-white/20 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-white/10 disabled:opacity-50 cursor-pointer"
                       >
                         <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{alreadySaved ? 'In Editorial Drafts' : 'Queue for Human Review'}</span>
+                        <span>{alreadySaved ? t.briefing.savedDraftBtn : t.briefing.saveToDraftsBtn}</span>
                       </button>
                     </div>
                   </article>
@@ -861,7 +944,14 @@ export const WorldIn60SecondsFeature: React.FC<WorldIn60SecondsFeatureProps> = (
                   onClick={() => onNavigate({ view: 'briefing' })}
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer"
                 >
-                  <span>View all {briefing.stories.length} stories on the 60-Second Briefing page</span>
+                  <span>
+                    {pickLang(
+                      lang,
+                      `View all ${briefing.stories.length} stories on the 60-Second Briefing page`,
+                      `60-सेकंड सारांश पृष्ठ पर सभी ${briefing.stories.length} समाचार देखें`,
+                      `६०-सेकंद सारांश पृष्ठावर सर्व ${briefing.stories.length} बातम्या पहा`
+                    )}
+                  </span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
               </div>

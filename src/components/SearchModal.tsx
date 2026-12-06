@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Clock, Search, TrendingUp, Wrench, X } from 'lucide-react';
 import { LiveNewsItem, TrendItem } from '../../server/types';
+import { getLocalizedAiTools, getLocalizedArticles } from '../data/localizedContent';
+import { pickLang, useI18n } from '../i18n/index';
 import { AppRoute, Article, ToolId } from '../types/editorial';
-import { AI_TOOLS_DIRECTORY } from '../data/aiDirectory';
 import { formatRelativeTime } from '../utils/timeFormat';
 import { trackFormSubmit } from '../utils/thirdPartyScripts';
 
@@ -34,9 +35,20 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   trends,
   onNavigate,
 }) => {
+  const { lang, t } = useI18n();
   const [query, setQuery] = useState('');
   const [scopeFilter, setScopeFilter] = useState<'all' | 'news' | 'articles' | 'trends' | 'ai-tools' | 'utilities'>('all');
   const [dateFilter, setDateFilter] = useState<'any' | '24h' | '7d'>('any');
+  const localizedArticles = useMemo(() => getLocalizedArticles(lang, articles), [lang, articles]);
+  const localizedAiTools = useMemo(() => getLocalizedAiTools(lang), [lang]);
+  const localizedUtilities = useMemo(
+    () =>
+      TOOL_INDEX.map((tool) => ({
+        ...tool,
+        name: t.tools.items[tool.id].name,
+      })),
+    [t]
+  );
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem(RECENT_STORAGE_KEY);
@@ -107,7 +119,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   const matchingArticles = useMemo(() => {
     if (scopeFilter !== 'all' && scopeFilter !== 'articles') return [];
-    const pool = articles.filter((a) => passesDateFilter(a.publishedAt));
+    const pool = localizedArticles.filter((a) => passesDateFilter(a.publishedAt));
     if (!normalized) return pool.slice(0, 3);
     return pool.filter(
       (a) =>
@@ -116,38 +128,39 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         a.categoryName.toLowerCase().includes(normalized) ||
         a.labels.some((l) => l.toLowerCase().includes(normalized))
     );
-  }, [articles, normalized, scopeFilter, dateFilter]);
+  }, [localizedArticles, normalized, scopeFilter, dateFilter]);
 
   const matchingTrends = useMemo(() => {
     if (scopeFilter !== 'all' && scopeFilter !== 'trends') return [];
     if (!normalized) return trends.slice(0, 3);
     return trends
       .filter(
-        (t) =>
-          t.query.toLowerCase().includes(normalized) ||
-          t.category.toLowerCase().includes(normalized)
+        (tr) =>
+          tr.query.toLowerCase().includes(normalized) ||
+          tr.category.toLowerCase().includes(normalized)
       )
       .slice(0, 5);
   }, [trends, normalized, scopeFilter]);
 
   const matchingAiTools = useMemo(() => {
     if (scopeFilter !== 'all' && scopeFilter !== 'ai-tools') return [];
-    if (!normalized) return AI_TOOLS_DIRECTORY.slice(0, 3);
-    return AI_TOOLS_DIRECTORY.filter(
-      (t) =>
-        t.name.toLowerCase().includes(normalized) ||
-        t.category.toLowerCase().includes(normalized) ||
-        t.summary.toLowerCase().includes(normalized)
+    if (!normalized) return localizedAiTools.slice(0, 3);
+    return localizedAiTools.filter(
+      (tool) =>
+        tool.name.toLowerCase().includes(normalized) ||
+        tool.category.toLowerCase().includes(normalized) ||
+        tool.displayCategory.toLowerCase().includes(normalized) ||
+        tool.summary.toLowerCase().includes(normalized)
     ).slice(0, 5);
-  }, [normalized, scopeFilter]);
+  }, [localizedAiTools, normalized, scopeFilter]);
 
   const matchingUtilities = useMemo(() => {
     if (scopeFilter !== 'all' && scopeFilter !== 'utilities') return [];
-    if (!normalized) return TOOL_INDEX.slice(0, 3);
-    return TOOL_INDEX.filter(
-      (t) => t.name.toLowerCase().includes(normalized) || t.keywords.includes(normalized)
+    if (!normalized) return localizedUtilities.slice(0, 3);
+    return localizedUtilities.filter(
+      (tool) => tool.name.toLowerCase().includes(normalized) || tool.keywords.includes(normalized)
     );
-  }, [normalized, scopeFilter]);
+  }, [localizedUtilities, normalized, scopeFilter]);
 
   if (!isOpen) return null;
 
@@ -155,7 +168,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Smart Search across news, articles, trends, AI tools, and utilities"
+      aria-label={t.searchModal.title}
       className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/75 px-4 pt-12 backdrop-blur-sm"
       onClick={onClose}
     >
@@ -183,13 +196,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search live headlines, articles, Google Trends, AI tools, or free utilities..."
+            placeholder={t.searchModal.placeholder}
             className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
           />
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close search"
+            aria-label={t.searchModal.closeBtn}
             className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -201,12 +214,12 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           <div className="flex flex-wrap gap-1">
             {(
               [
-                ['all', 'All'],
-                ['news', 'Live News'],
-                ['articles', 'Explainers'],
-                ['trends', 'Trends'],
-                ['ai-tools', 'AI Tools'],
-                ['utilities', 'Free Tools'],
+                ['all', t.searchModal.scopes.all],
+                ['news', t.searchModal.scopes.news],
+                ['articles', t.searchModal.scopes.articles],
+                ['trends', t.searchModal.scopes.trends],
+                ['ai-tools', t.searchModal.scopes.aiTools],
+                ['utilities', t.searchModal.scopes.utilities],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -225,16 +238,16 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           </div>
 
           <label className="flex items-center gap-1.5 text-slate-600">
-            <span>Date:</span>
+            <span>{pickLang(lang, 'Date:', 'तिथि:', 'दिनांक:')}</span>
             <select
-              aria-label="Filter search results by date"
+              aria-label={pickLang(lang, 'Filter search results by date', 'दिनांक के अनुसार खोज परिणाम फ़िल्टर करें', 'दिनांकानुसार शोध निकाल गाळा')}
               value={dateFilter}
               onChange={(e) => setDateFilter(e.target.value as 'any' | '24h' | '7d')}
               className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none"
             >
-              <option value="any">Any time</option>
-              <option value="24h">Last 24 hours</option>
-              <option value="7d">Last 7 days</option>
+              <option value="any">{t.searchModal.dateFilters.any}</option>
+              <option value="24h">{t.searchModal.dateFilters.h24}</option>
+              <option value="7d">{t.searchModal.dateFilters.d7}</option>
             </select>
           </label>
         </div>
@@ -245,7 +258,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Recent Searches
+                  {t.searchModal.recentHeading}
                 </h3>
                 <button
                   type="button"
@@ -255,7 +268,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   }}
                   className="text-xs text-slate-500 hover:text-slate-900 cursor-pointer"
                 >
-                  Clear
+                  {t.common.clear}
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -274,11 +287,22 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             </div>
           )}
 
+          {/* Empty State */}
+          {matchingNews.length === 0 &&
+            matchingArticles.length === 0 &&
+            matchingTrends.length === 0 &&
+            matchingAiTools.length === 0 &&
+            matchingUtilities.length === 0 && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-600">
+                {t.searchModal.emptyMsg}
+              </div>
+            )}
+
           {/* Live News Headlines */}
           {matchingNews.length > 0 && (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                Live Global Headlines
+                {t.searchModal.scopes.news}
               </h3>
               <div className="divide-y divide-slate-100">
                 {matchingNews.map((item) => (
@@ -293,7 +317,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     <div>
                       <div className="text-xs text-slate-500">
                         <span className="font-semibold text-blue-600">{item.publisher}</span> ·{' '}
-                        {item.category} · {formatRelativeTime(item.publishedAt)}
+                        {item.category} · {formatRelativeTime(item.publishedAt, Date.now(), lang)}
                       </div>
                       <div className="text-sm font-semibold text-slate-900">{item.title}</div>
                     </div>
@@ -308,7 +332,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           {matchingArticles.length > 0 && (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                Editorial Explainers
+                {t.searchModal.scopes.articles}
               </h3>
               <div className="divide-y divide-slate-100">
                 {matchingArticles.map((article) => (
@@ -341,22 +365,22 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           {matchingTrends.length > 0 && (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                Google Trends Signals
+                {t.searchModal.scopes.trends}
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {matchingTrends.map((t) => (
+                {matchingTrends.map((tr) => (
                   <a
-                    key={t.id}
-                    href={t.trendsExploreUrl}
+                    key={tr.id}
+                    href={tr.trendsExploreUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs hover:border-blue-500"
                   >
                     <span className="flex items-center gap-2 font-medium text-slate-900">
                       <TrendingUp className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                      {t.query}
+                      {tr.query}
                     </span>
-                    <span className="font-mono-tabular text-slate-500">{t.approxTraffic}</span>
+                    <span className="font-mono-tabular text-slate-500">{tr.approxTraffic}</span>
                   </a>
                 ))}
               </div>
@@ -369,7 +393,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               {matchingAiTools.length > 0 && (
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                    AI Tools Directory
+                    {t.searchModal.scopes.aiTools}
                   </h3>
                   <div className="space-y-1.5">
                     {matchingAiTools.map((tool) => (
@@ -381,7 +405,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 hover:border-blue-500"
                       >
                         <span>
-                          {tool.name} <span className="text-slate-600">· {tool.category}</span>
+                          {tool.name} <span className="text-slate-600">· {tool.displayCategory}</span>
                         </span>
                         <ArrowUpRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
                       </a>
@@ -393,7 +417,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               {matchingUtilities.length > 0 && (
                 <div>
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-                    Free Online Utilities
+                    {t.searchModal.scopes.utilities}
                   </h3>
                   <div className="space-y-1.5">
                     {matchingUtilities.map((tool) => (

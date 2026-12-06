@@ -1,31 +1,40 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, ExternalLink, Mail, MessageCircle, SlidersHorizontal } from 'lucide-react';
 import { AppRoute, PolicyPageId } from '../types/editorial';
-import { EDITORIAL_WORKFLOW_STEPS, FOUNDER_BRAND_IDENTITY, POLICY_PAGES } from '../data/workflowAndPolicies';
+import { FOUNDER_BRAND_IDENTITY } from '../data/brandIdentity';
+import {
+  getLocalizedAllPolicyPages,
+  getLocalizedAuthorProfile,
+  getLocalizedPolicyPage,
+  getLocalizedWorkflowSteps,
+} from '../data/localizedContent';
 import { openConsentPreferences } from '../utils/consent';
 import { routeToUrl } from '../utils/routes';
 import { trackFormSubmit } from '../utils/thirdPartyScripts';
+import { useI18n } from '../i18n/index';
 
 interface PolicyPagesProps {
   pageId: PolicyPageId;
   onNavigate: (route: AppRoute) => void;
 }
 
-const CONTACT_TOPICS = [
-  'General Enquiry',
-  'Editorial Feedback',
-  'Corrections & Factual Error Reporting',
-  'Business & Partnership Enquiry',
-] as const;
-
 export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) => {
-  const page = POLICY_PAGES[pageId];
+  const { lang, t } = useI18n();
+  const page = getLocalizedPolicyPage(pageId, lang);
+  const allPages = getLocalizedAllPolicyPages(lang);
+  const workflowSteps = getLocalizedWorkflowSteps(lang);
+  const founderProfile = getLocalizedAuthorProfile('vicky', lang);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
-  const [subject, setSubject] = useState<string>(CONTACT_TOPICS[0]);
+  const [subject, setSubject] = useState<string>(t.policy.contactTopics[0]);
   const [message, setMessage] = useState('');
   const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    setSubject(t.policy.contactTopics[0]);
+  }, [lang, t.policy.contactTopics]);
 
   const handleSpaNav = (e: React.MouseEvent, route: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -36,7 +45,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || message.trim().length < 10) {
-      setFormError('Please provide your name, a valid email address, and a message of at least 10 characters.');
+      setFormError(t.policy.validationError);
       return;
     }
     setFormError('');
@@ -62,11 +71,11 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6">
           <nav aria-label="Breadcrumb" className="text-xs text-slate-400 mb-3">
             <a
-              href="/"
+              href={routeToUrl({ view: 'home' }, lang)}
               onClick={(e) => handleSpaNav(e, { view: 'home' })}
               className="hover:text-white cursor-pointer"
             >
-              Home
+              {t.common.home}
             </a>{' '}
             / <span className="text-slate-200">{page.title}</span>
           </nav>
@@ -74,24 +83,26 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
             {page.title}
           </h1>
           <p className="mt-3 max-w-2xl text-sm sm:text-base text-slate-300">{page.subtitle}</p>
-          <p className="mt-4 text-xs text-slate-400">Last updated: {page.lastUpdated}</p>
+          <p className="mt-4 text-xs text-slate-400">
+            {t.policy.lastUpdatedPrefix} {page.lastUpdated}
+          </p>
         </div>
       </section>
 
       <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-12 grid grid-cols-1 gap-10 lg:grid-cols-12">
         <div className="lg:col-span-8 space-y-8">
           {pageId === 'contact' && (
-            <section aria-label="Direct official contact channels" className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <section aria-label={t.policy.directChannelsHeading} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
                   <Mail className="h-4 w-4" aria-hidden="true" />
-                  <span>Official Email</span>
+                  <span>{t.policy.emailCardTitle}</span>
                 </div>
                 <h2 className="mt-2 font-display text-lg font-semibold text-slate-900">
-                  Editorial &amp; Business Inbox
+                  {t.policy.emailCardTitle}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  For general enquiries, editorial feedback, corrections, and partnership requests.
+                  {t.policy.emailCardDesc}
                 </p>
                 <a
                   href={`mailto:${FOUNDER_BRAND_IDENTITY.contactEmail}`}
@@ -104,13 +115,13 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-blue-700">
                   <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>WhatsApp Direct</span>
+                  <span>{t.policy.whatsappCardTitle}</span>
                 </div>
                 <h2 className="mt-2 font-display text-lg font-semibold text-slate-900">
-                  Direct WhatsApp Line
+                  {t.policy.whatsappCardTitle}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                  Message TRENDVERSE directly on WhatsApp for quick editorial notes or enquiries.
+                  {t.policy.whatsappCardDesc}
                 </p>
                 <a
                   href={FOUNDER_BRAND_IDENTITY.whatsappUrl}
@@ -139,26 +150,23 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
           {pageId === 'privacy-policy' && (
             <section className="rounded-xl border border-slate-200 bg-slate-50 p-6 max-w-prose">
               <h2 className="font-display text-lg font-semibold text-slate-900">
-                Manage Your Consent Preferences
+                {t.policy.consentSectionTitle}
               </h2>
-              <p className="mt-1.5 text-sm text-slate-600">
-                Update or withdraw consent for optional analytics and advertising partners at any
-                time.
-              </p>
+              <p className="mt-1.5 text-sm text-slate-600">{t.policy.consentSectionDesc}</p>
               <button
                 type="button"
                 onClick={() => openConsentPreferences()}
                 className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 transition-colors cursor-pointer"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Open Privacy &amp; Cookie Settings</span>
+                <span>{t.policy.openConsentBtn}</span>
               </button>
             </section>
           )}
 
           {(pageId === 'about' || pageId === 'editorial-policy' || pageId === 'corrections-policy') && (
             <section
-              aria-label="Founder and Publisher Profile"
+              aria-label={t.policy.founderCardLabel}
               className="rounded-xl border border-slate-200 bg-slate-50 p-6 flex flex-col gap-5 sm:flex-row sm:items-center"
             >
               <div
@@ -169,20 +177,18 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
               </div>
               <div className="space-y-1.5">
                 <p className="text-xs font-semibold uppercase tracking-wider text-blue-700">
-                  Founder Profile &amp; Website Ownership
+                  {t.policy.founderCardLabel}
                 </p>
                 <h2 className="font-display text-xl font-bold text-slate-900">
-                  {FOUNDER_BRAND_IDENTITY.founderName} — Founder, Developer &amp; Managing Editor
+                  {founderProfile.name} — {founderProfile.role}
                 </h2>
                 <p className="text-xs font-medium text-slate-600">
-                  Publisher: {FOUNDER_BRAND_IDENTITY.publisherName} · {FOUNDER_BRAND_IDENTITY.brandName} ({FOUNDER_BRAND_IDENTITY.tagline})
+                  {t.footer.publisherLabel} {FOUNDER_BRAND_IDENTITY.publisherName} · {FOUNDER_BRAND_IDENTITY.brandName} ({t.common.tagline})
                 </p>
-                <p className="text-sm leading-relaxed text-slate-700">
-                  {FOUNDER_BRAND_IDENTITY.platformNote}
-                </p>
+                <p className="text-sm leading-relaxed text-slate-700">{founderProfile.bio}</p>
                 <p className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>
-                    Email:{' '}
+                    {t.policy.emailCardTitle}:{' '}
                     <a
                       href={`mailto:${FOUNDER_BRAND_IDENTITY.contactEmail}`}
                       className="font-medium text-blue-600 hover:underline"
@@ -210,10 +216,10 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
           {pageId === 'editorial-policy' && (
             <section className="pt-4 space-y-4">
               <h2 className="font-display text-2xl font-semibold text-slate-900">
-                Nine-Stage Editorial Production Pipeline
+                {t.policy.workflowHeading}
               </h2>
               <div className="space-y-3">
-                {EDITORIAL_WORKFLOW_STEPS.map((step) => (
+                {workflowSteps.map((step) => (
                   <div
                     key={step.stepNumber}
                     className="rounded-xl border border-slate-200 bg-slate-50 p-4"
@@ -234,20 +240,16 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
           {pageId === 'contact' && (
             <section className="rounded-xl border border-slate-200 bg-white p-6">
               <h2 className="font-display text-xl font-semibold text-slate-900 mb-2">
-                Prepare a Direct Message
+                {t.policy.contactFormTitle}
               </h2>
-              <p className="text-xs text-slate-600 mb-4">
-                Draft your enquiry below and send it directly through your email application or WhatsApp.
-              </p>
+              <p className="text-xs text-slate-600 mb-4">{t.policy.contactFormSubtitle}</p>
               {submitted ? (
                 <div className="space-y-4 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-slate-800">
                   <div className="flex items-start gap-3">
                     <Check className="h-5 w-5 text-blue-600 shrink-0 mt-0.5" aria-hidden="true" />
                     <div>
-                      <p className="font-semibold">Your message is ready to send</p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        Choose an official channel below to deliver your {subject.toLowerCase()} directly to TRENDVERSE.
-                      </p>
+                      <p className="font-semibold">{t.policy.contactReadyTitle}</p>
+                      <p className="mt-1 text-xs text-slate-600">{t.policy.contactReadySubtitle}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -256,7 +258,9 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                       className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500 transition-colors"
                     >
                       <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Send via Email ({FOUNDER_BRAND_IDENTITY.contactEmail})</span>
+                      <span>
+                        {t.policy.sendEmailBtn} ({FOUNDER_BRAND_IDENTITY.contactEmail})
+                      </span>
                     </a>
                     <a
                       href={whatsappComposeHref}
@@ -265,14 +269,16 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                       className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition-colors"
                     >
                       <MessageCircle className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
-                      <span>Send via WhatsApp ({FOUNDER_BRAND_IDENTITY.whatsappDisplay})</span>
+                      <span>
+                        {t.policy.sendWhatsappBtn} ({FOUNDER_BRAND_IDENTITY.whatsappDisplay})
+                      </span>
                     </a>
                     <button
                       type="button"
                       onClick={() => setSubmitted(false)}
                       className="text-xs font-medium text-slate-600 hover:text-slate-900 underline cursor-pointer"
                     >
-                      Edit message
+                      {t.policy.editMessageBtn}
                     </button>
                   </div>
                 </div>
@@ -281,7 +287,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label htmlFor="contact-name" className="block text-xs font-medium text-slate-700 mb-1">
-                        Full Name
+                        {t.policy.fullNameLabel}
                       </label>
                       <input
                         id="contact-name"
@@ -293,7 +299,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                     </div>
                     <div>
                       <label htmlFor="contact-email" className="block text-xs font-medium text-slate-700 mb-1">
-                        Email Address
+                        {t.policy.emailLabel}
                       </label>
                       <input
                         id="contact-email"
@@ -306,7 +312,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                   </div>
                   <div>
                     <label htmlFor="contact-subject" className="block text-xs font-medium text-slate-700 mb-1">
-                      Enquiry Category
+                      {t.policy.categoryLabel}
                     </label>
                     <select
                       id="contact-subject"
@@ -314,7 +320,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                       onChange={(e) => setSubject(e.target.value)}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm focus:border-blue-600 focus:outline-none"
                     >
-                      {CONTACT_TOPICS.map((topic) => (
+                      {t.policy.contactTopics.map((topic) => (
                         <option key={topic} value={topic}>
                           {topic}
                         </option>
@@ -323,7 +329,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                   </div>
                   <div>
                     <label htmlFor="contact-msg" className="block text-xs font-medium text-slate-700 mb-1">
-                      Message
+                      {t.policy.messageLabel}
                     </label>
                     <textarea
                       id="contact-msg"
@@ -342,7 +348,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                     type="submit"
                     className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 transition-colors cursor-pointer"
                   >
-                    Prepare Message
+                    {t.policy.submitBtn}
                   </button>
                 </form>
               )}
@@ -353,15 +359,15 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
         <aside className="lg:col-span-4">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">
-              Institutional Pages
+              {t.policy.sidebarHeading}
             </h2>
             <ul className="space-y-2 text-sm">
-              {(Object.keys(POLICY_PAGES) as PolicyPageId[]).map((id) => {
+              {(Object.keys(allPages) as PolicyPageId[]).map((id) => {
                 const route: AppRoute = { view: 'policy', pageId: id };
                 return (
                   <li key={id}>
                     <a
-                      href={routeToUrl(route)}
+                      href={routeToUrl(route, lang)}
                       onClick={(e) => handleSpaNav(e, route)}
                       className={`block w-full rounded-lg px-3 py-2 text-left transition-colors cursor-pointer ${
                         id === pageId
@@ -369,7 +375,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
                           : 'text-slate-700 hover:bg-white'
                       }`}
                     >
-                      {POLICY_PAGES[id].title}
+                      {allPages[id].title}
                     </a>
                   </li>
                 );

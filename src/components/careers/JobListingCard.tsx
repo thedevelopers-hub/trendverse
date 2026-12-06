@@ -15,6 +15,7 @@ import {
 import { CareerOpportunity } from '../../../server/types';
 import { formatRelativeTime } from '../../utils/timeFormat';
 import { trackCtaClick, trackFormSubmit } from '../../utils/thirdPartyScripts';
+import { LANGUAGE_META, pickLang, useI18n } from '../../i18n/index';
 
 interface JobListingCardProps {
   job: CareerOpportunity;
@@ -27,11 +28,11 @@ interface JobListingCardProps {
   onReportListing: (job: CareerOpportunity, reason: string) => void;
 }
 
-function formatInTimezone(iso: string, timeZone: string): string {
+function formatInTimezone(iso: string, timeZone: string, bcp47 = 'en-GB'): string {
   try {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso;
-    return new Intl.DateTimeFormat('en-GB', {
+    return new Intl.DateTimeFormat(bcp47, {
       timeZone,
       year: 'numeric',
       month: 'short',
@@ -55,6 +56,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
   onAddToTracker,
   onReportListing,
 }) => {
+  const { lang, meta, t } = useI18n();
   const [reportOpen, setReportOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Broken application link');
 
@@ -122,7 +124,8 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
         </div>
 
         <span className="font-mono-tabular text-xs text-slate-500">
-          Posted {formatRelativeTime(job.postedAt)} ({formatInTimezone(job.postedAt, visitorTimezone)})
+          {pickLang(lang, 'Posted', 'प्रकाशित', 'प्रकाशित')} {formatRelativeTime(job.postedAt, Date.now(), lang)} (
+          {formatInTimezone(job.postedAt, visitorTimezone, meta.bcp47)})
         </span>
       </div>
 
@@ -144,12 +147,14 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
               >
-                <span>Company site</span>
+                <span>{pickLang(lang, 'Company site', 'कंपनी साइट', 'कंपनी साइट')}</span>
                 <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
               </a>
             )}
             {job.department && (
-              <span className="text-xs text-slate-500">Dept: {job.department}</span>
+              <span className="text-xs text-slate-500">
+                {pickLang(lang, 'Dept:', 'विभाग:', 'विभाग:')} {job.department}
+              </span>
             )}
           </div>
         </div>
@@ -166,7 +171,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
             }`}
           >
             <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isSaved ? 'Saved' : 'Save'}</span>
+            <span>{isSaved ? t.careers.savedOpportunity : t.careers.saveOpportunity}</span>
           </button>
 
           {onAddToTracker && (
@@ -175,7 +180,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
               onClick={() => onAddToTracker(job)}
               className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-blue-400 hover:text-blue-700 cursor-pointer"
             >
-              <span>+ Track</span>
+              <span>{pickLang(lang, '+ Track', '+ ट्रैक करें', '+ ट्रॅक करा')}</span>
             </button>
           )}
         </div>
@@ -186,7 +191,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
         <div className="flex items-start gap-1.5">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <div>
-            <dt className="text-slate-500">Location &amp; Country</dt>
+            <dt className="text-slate-500">{pickLang(lang, 'Location & Country', 'स्थान और देश', 'ठिकाण आणि देश')}</dt>
             <dd className="font-medium text-slate-900">
               {job.city} · {job.country} ({job.timezone})
             </dd>
@@ -196,7 +201,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
         <div className="flex items-start gap-1.5">
           <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <div>
-            <dt className="text-slate-500">Remote Eligibility</dt>
+            <dt className="text-slate-500">{pickLang(lang, 'Remote Eligibility', 'रिमोट पात्रता', 'रिमोट पात्रता')}</dt>
             <dd className="font-medium text-slate-900">{job.remoteScope}</dd>
           </div>
         </div>
@@ -204,9 +209,11 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
         <div className="flex items-start gap-1.5">
           <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <div>
-            <dt className="text-slate-500">Salary / Stipend</dt>
+            <dt className="text-slate-500">{pickLang(lang, 'Salary / Stipend', 'वेतन / मानदेय', 'वेतन / विद्यावेतन')}</dt>
             <dd className="font-medium text-slate-900">
-              {job.salaryText ? job.salaryText : 'Not disclosed by employer'}
+              {job.salaryText
+                ? job.salaryText
+                : pickLang(lang, 'Not disclosed by employer', 'नियोक्ता द्वारा घोषित नहीं', 'कंपनीने जाहीर केलेले नाही')}
             </dd>
           </div>
         </div>
@@ -214,11 +221,11 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
         <div className="flex items-start gap-1.5">
           <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
           <div>
-            <dt className="text-slate-500">Deadline / Verified</dt>
+            <dt className="text-slate-500">{pickLang(lang, 'Deadline / Verified', 'अंतिम तिथि / सत्यापित', 'अंतिम मुदत / पडताळणी')}</dt>
             <dd className="font-medium text-slate-900">
               {job.applicationDeadline
-                ? `Closes ${formatInTimezone(job.applicationDeadline, visitorTimezone)}`
-                : `Verified ${formatRelativeTime(job.lastVerifiedAt)}`}
+                ? `${pickLang(lang, 'Closes', 'समाप्ति', 'बंद')} ${formatInTimezone(job.applicationDeadline, visitorTimezone, meta.bcp47)}`
+                : `${pickLang(lang, 'Verified', 'सत्यापित', 'पडताळलेले')} ${formatRelativeTime(job.lastVerifiedAt, Date.now(), lang)}`}
             </dd>
           </div>
         </div>
@@ -232,10 +239,16 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
         <div className="mt-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Student Safety Warning:</p>
+            <p className="font-semibold">
+              {pickLang(lang, 'Student Safety Warning:', 'छात्र सुरक्षा चेतावनी:', 'विद्यार्थी सुरक्षा इशारा:')}
+            </p>
             <p className="mt-0.5">
-              Automated screening detected potential risk signals: {job.safetyFlags.join('; ')}. Never pay
-              registration/training fees or share Aadhaar, passport, or bank OTP details.
+              {pickLang(
+                lang,
+                `Automated screening detected potential risk signals: ${job.safetyFlags.join('; ')}. Never pay registration/training fees or share Aadhaar, passport, or bank OTP details.`,
+                `स्वचालित जाँच में संभावित जोखिम संकेत मिले: ${job.safetyFlags.join('; ')}। कभी भी पंजीकरण/प्रशिक्षण शुल्क न दें और आधार, पासपोर्ट या बैंक OTP साझा न करें।`,
+                `स्वयंचलित तपासणीत संभाव्य जोखमीचे संकेत आढळले: ${job.safetyFlags.join('; ')}. नोंदणी किंवा प्रशिक्षण शुल्क कधीही देऊ नका आणि आधार, पासपोर्ट किंवा बँक OTP शेअर करू नका.`
+              )}
             </p>
           </div>
         </div>
@@ -259,7 +272,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
       <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-xs text-slate-500 space-y-0.5">
           <p>
-            Source:{' '}
+            {t.common.sourceLabel}:{' '}
             <a
               href={job.sourceUrl}
               target="_blank"
@@ -268,7 +281,8 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
             >
               {job.sourceName}
             </a>{' '}
-            · Last verified {formatInTimezone(job.lastVerifiedAt, visitorTimezone)}
+            · {pickLang(lang, 'Last verified', 'अंतिम सत्यापन', 'शेवटची पडताळणी')}{' '}
+            {formatInTimezone(job.lastVerifiedAt, visitorTimezone, meta.bcp47)}
           </p>
           {job.attributionNotice && <p className="text-[11px] text-slate-400">{job.attributionNotice}</p>}
         </div>
@@ -280,7 +294,11 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 hover:border-amber-400 hover:text-amber-800 cursor-pointer"
           >
             <Flag className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{isReported ? 'Reported' : 'Report'}</span>
+            <span>
+              {isReported
+                ? pickLang(lang, 'Reported', 'रिपोर्ट किया गया', 'तक्रार नोंदवली')
+                : pickLang(lang, 'Report', 'रिपोर्ट', 'तक्रार')}
+            </span>
           </button>
 
           <a
@@ -297,7 +315,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
             }}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0b1324] px-4 py-2 text-xs font-semibold text-white hover:bg-blue-600 transition-colors"
           >
-            <span>Apply on Original Source</span>
+            <span>{t.careers.openApplyLink}</span>
             <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
@@ -310,7 +328,7 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
           className="mt-3 flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs sm:flex-row sm:items-center"
         >
           <label htmlFor={`report-${job.id}`} className="font-semibold text-amber-950">
-            Report issue:
+            {pickLang(lang, 'Report issue:', 'समस्या रिपोर्ट करें:', 'समस्या कळवा:')}
           </label>
           <select
             id={`report-${job.id}`}
@@ -318,25 +336,35 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
             onChange={(e) => setReportReason(e.target.value)}
             className="rounded border border-amber-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
           >
-            <option value="Broken application link">Broken application link</option>
-            <option value="Expired or closed position">Expired or closed position</option>
-            <option value="Registration or training fee requested">Registration or training fee requested</option>
-            <option value="Suspicious domain or scam">Suspicious domain or scam</option>
-            <option value="Duplicate listing">Duplicate listing</option>
+            <option value="Broken application link">
+              {pickLang(lang, 'Broken application link', 'टूटा हुआ आवेदन लिंक', 'अर्ज दुवा तुटलेला आहे')}
+            </option>
+            <option value="Expired or closed position">
+              {pickLang(lang, 'Expired or closed position', 'समाप्त या बंद पद', 'मुदत संपलेली किंवा बंद संधी')}
+            </option>
+            <option value="Registration or training fee requested">
+              {pickLang(lang, 'Registration or training fee requested', 'पंजीकरण या प्रशिक्षण शुल्क माँगा गया', 'नोंदणी किंवा प्रशिक्षण शुल्क मागितले')}
+            </option>
+            <option value="Suspicious domain or scam">
+              {pickLang(lang, 'Suspicious domain or scam', 'संदिग्ध डोमेन या धोखाधड़ी', 'संशयास्पद डोमेन किंवा फसवणूक')}
+            </option>
+            <option value="Duplicate listing">
+              {pickLang(lang, 'Duplicate listing', 'डुप्लिकेट सूची', 'दुहेरी नोंद')}
+            </option>
           </select>
           <div className="flex items-center gap-2">
             <button
               type="submit"
               className="rounded bg-amber-800 px-3 py-1.5 font-semibold text-white hover:bg-amber-900 cursor-pointer"
             >
-              Submit Report
+              {pickLang(lang, 'Submit Report', 'रिपोर्ट भेजें', 'तक्रार पाठवा')}
             </button>
             <button
               type="button"
               onClick={() => setReportOpen(false)}
               className="rounded border border-amber-300 px-2.5 py-1.5 text-amber-900 hover:bg-amber-100 cursor-pointer"
             >
-              Cancel
+              {pickLang(lang, 'Cancel', 'रद्द करें', 'रद्द करा')}
             </button>
           </div>
         </form>
