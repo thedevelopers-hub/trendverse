@@ -113,6 +113,16 @@ export const EVERGREEN_ARTICLES: Article[] = [
         answer:
           'Quantization lowers the bit-width used to store model weights, shrinking memory footprint and reducing bytes transferred per token so models serve faster with lower energy demand.',
       },
+      {
+        question: 'What is the difference between prefill and decode phases in LLM serving?',
+        answer:
+          'Prefill processes the user input prompt in parallel, while decode generates output tokens one step at a time sequentially using the attention KV-cache.',
+      },
+      {
+        question: 'How does request batching improve inference efficiency?',
+        answer:
+          'Batching groups concurrent user prompts together so accelerators read shared model weights once across multiple queries instead of reloading them separately.',
+      },
     ],
   },
   {
@@ -217,6 +227,16 @@ export const EVERGREEN_ARTICLES: Article[] = [
         question: 'How do digital single-window systems help port efficiency?',
         answer:
           'Electronic cargo manifests under the IMO Facilitation Convention synchronize customs clearance and berth schedules ahead of arrival so ships adjust cruising speed and burn less fuel waiting at anchor.',
+      },
+      {
+        question: 'Which geographic chokepoints carry the highest container traffic?',
+        answer:
+          'Intercontinental ocean shipping concentrates through the Suez Canal and Bab el-Mandeb Strait, the Panama Canal, the Strait of Hormuz, and the Strait of Malacca.',
+      },
+      {
+        question: 'Why do maritime detours tighten global ship availability?',
+        answer:
+          'Rerouting around continental capes adds days or weeks per voyage, reducing how many round-trips each vessel completes per year and shrinking effective fleet capacity.',
       },
     ],
   },
@@ -323,6 +343,16 @@ export const EVERGREEN_ARTICLES: Article[] = [
         answer:
           'Official CPI reflects economy-wide average expenditure weights from household surveys, whereas each household spends different shares on rent, groceries, transport, and healthcare.',
       },
+      {
+        question: 'What is the difference between fixed-basket CPI and PCE inflation?',
+        answer:
+          'Fixed-basket CPI holds item quantities constant over review cycles, whereas Personal Consumption Expenditures (PCE) updates weights as shoppers substitute lower-priced alternatives.',
+      },
+      {
+        question: 'Why do housing costs lag current market rents in inflation indices?',
+        answer:
+          'Most residential tenants hold 12-month leases, so rent changes feed gradually into official shelter price readings even after asking rents stabilize.',
+      },
     ],
   },
   {
@@ -421,6 +451,16 @@ export const EVERGREEN_ARTICLES: Article[] = [
         question: 'Why are infrared observatories stationed at the Sun-Earth L2 point?',
         answer:
           'From L2, roughly 1.5 million km beyond Earth, the Sun, Earth, and Moon stay on one side of the spacecraft so a sunshield can passively keep detectors cryogenic below 40 Kelvin.',
+      },
+      {
+        question: 'Why cannot ground-based telescopes capture the full infrared spectrum clearly?',
+        answer:
+          'Water vapor and carbon dioxide in Earth’s lower atmosphere absorb most incoming infrared bands while emitting warm background thermal radiation.',
+      },
+      {
+        question: 'What does infrared spectroscopy detect around exoplanets?',
+        answer:
+          'When starlight filters through an exoplanet’s atmosphere during transit, spectrographs measure characteristic infrared absorption bands from water vapor, methane, and carbon dioxide.',
       },
     ],
   },
@@ -524,6 +564,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         answer:
           'Because HLS and MPEG-DASH segments are standard static HTTP files, regional edge servers can cache and serve popular chunks close to millions of concurrent viewers.',
       },
+      {
+        question: 'What does AV1 film-grain synthesis do during video compression?',
+        answer:
+          'Instead of spending bitrate compressing random pixel noise frame by frame, AV1 models grain parameters separately so cinematic texture renders cleanly at lower bitrates.',
+      },
     ],
   },
   {
@@ -619,6 +664,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         question: 'How do libraries reduce noise in open reading halls?',
         answer:
           'Designers use acoustic zoning—separating active circulation from study bays with vestibules, perforated timber baffles, and sound-absorbing materials.',
+      },
+      {
+        question: 'Where should a home study monitor be placed relative to a window?',
+        answer:
+          'Placing computer displays perpendicular (at a 90-degree angle) to natural windows paired with light curtains prevents direct screen reflection glare.',
       },
     ],
   },
@@ -722,6 +772,16 @@ export const EVERGREEN_ARTICLES: Article[] = [
         answer:
           'Declare explicit width/height or aspect-ratio geometry in HTML/CSS for media, reserve fixed minimum heights for ad containers, and pair font fallbacks with font-display: swap.',
       },
+      {
+        question: 'How do Largest Contentful Paint (LCP) and Interaction to Next Paint (INP) differ?',
+        answer:
+          'LCP measures how quickly the main headline or hero visual paints on screen, whereas INP measures responsiveness when users tap menus, tabs, or search fields.',
+      },
+      {
+        question: 'Why combine semantic HTML5 landmarks with Schema.org JSON-LD?',
+        answer:
+          'Semantic landmarks like header, nav, main, article, and aside aid screen readers, while valid JSON-LD clarifies authorship, dates, and publisher metadata for crawlers.',
+      },
     ],
   },
   {
@@ -816,6 +876,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         question: 'Why do small annual fee differences matter over 20 to 30 years?',
         answer:
           'Because recurring fees shrink the principal base each year, losing that portion of future compound growth over multi-decade horizons.',
+      },
+      {
+        question: 'Why is the exact Fisher equation more accurate than simple subtraction?',
+        answer:
+          'Simple subtraction (6% − 4% = 2%) ignores how inflation erodes the interest earned during the year, whereas ((1.06 / 1.04) − 1) gives the exact 1.92% purchasing-power gain.',
       },
     ],
   },

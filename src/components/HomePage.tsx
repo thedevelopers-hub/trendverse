@@ -351,11 +351,26 @@ export const HomePage: React.FC<HomePageProps> = ({
 
               <div className="lg:col-span-3 rounded-xl border border-white/10 bg-[#13203b]/60 p-4 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
-                    <h2 className="text-xs font-semibold uppercase tracking-wider text-blue-400">
-                      {pickLang(lang, 'Live Global Wire', 'लाइव ग्लोबल वायर', 'थेट जागतिक बातम्या')}
-                    </h2>
-                    <span className="text-[11px] text-slate-400">
+                  <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 mb-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="live-wire-dot-wrap" aria-hidden="true">
+                        <span className="live-wire-pulse-ring" />
+                        <span className="live-wire-dot" />
+                      </span>
+                      <h2 className="live-wire-heading-blink text-xs font-bold uppercase tracking-wider">
+                        {pickLang(lang, 'Live Global Wire', 'लाइव ग्लोबल वायर', 'थेट जागतिक बातम्या')}
+                      </h2>
+                    </div>
+                    <span
+                      className={`inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-semibold tracking-wide shrink-0 ${
+                        newsData?.status === 'live'
+                          ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
+                          : 'border-white/15 bg-white/5 text-slate-300'
+                      }`}
+                      aria-label={`${pickLang(lang, 'Feed status', 'फ़ीड स्थिति', 'फीड स्थिती')}: ${
+                        newsData?.status ? newsData.status.toUpperCase() : 'SYNC'
+                      }`}
+                    >
                       {newsData?.status ? newsData.status.toUpperCase() : 'SYNC'}
                     </span>
                   </div>
@@ -378,17 +393,28 @@ export const HomePage: React.FC<HomePageProps> = ({
                       )
                     ) : (
                       <div className="divide-y divide-white/10">
-                        {topLiveDispatches.map((item) => (
+                        {topLiveDispatches.map((item, idx) => (
                           <a
                             key={item.id}
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="block py-2.5 first:pt-0 last:pb-0 group"
+                            className={`block py-2.5 first:pt-0 last:pb-0 group transition-colors ${
+                              idx === 0 ? 'border-l-2 border-emerald-400/75 pl-2.5' : ''
+                            }`}
                           >
-                            <div className="text-[11px] text-slate-300">
-                              <span className="text-blue-400 font-medium">{item.publisher}</span> ·{' '}
-                              {formatRelativeTime(item.publishedAt, Date.now(), lang)}
+                            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+                              <span className="truncate">
+                                <span className="text-blue-400 font-medium">{item.publisher}</span> ·{' '}
+                                <span className={idx === 0 ? 'text-emerald-300 font-medium' : ''}>
+                                  {formatRelativeTime(item.publishedAt, Date.now(), lang)}
+                                </span>
+                              </span>
+                              {idx === 0 && (
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300 shrink-0">
+                                  {pickLang(lang, 'Latest', 'ताज़ा', 'ताजी')}
+                                </span>
+                              )}
                             </div>
                             <div className="mt-1 text-xs font-medium text-slate-100 group-hover:text-blue-300 line-clamp-2 leading-snug">
                               {item.title}

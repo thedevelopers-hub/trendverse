@@ -19,15 +19,17 @@ import {
   Trash2,
 } from 'lucide-react';
 import { CareerAiAssistResponse } from '../../../server/types';
-import { CareerToolId } from '../../types/editorial';
+import { AppRoute, CareerToolId } from '../../types/editorial';
 import { requestCareerAiAssist } from '../../services/careersApi';
 import { ApplicationTrackerEntry } from '../../utils/careerPreferences';
+import { routeToUrl } from '../../utils/routes';
 import { trackFormSubmit } from '../../utils/thirdPartyScripts';
 import { LanguageCode, pickLang, useI18n } from '../../i18n/index';
 
 interface CareerToolsSuiteProps {
   activeTool: CareerToolId;
   onSelectTool: (tool: CareerToolId) => void;
+  onNavigate?: (route: AppRoute) => void;
   applications: ApplicationTrackerEntry[];
   onSaveApplications: (next: ApplicationTrackerEntry[]) => void;
 }
@@ -135,6 +137,7 @@ const INTERVIEW_BANK: Record<string, string[]> = {
 export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
   activeTool,
   onSelectTool,
+  onNavigate,
   applications,
   onSaveApplications,
 }) => {
@@ -1156,6 +1159,84 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
           )}
         </div>
       )}
+
+      {/* Contextual Internal Links connecting Career Salary Tools to Editorial Guides & Calculators */}
+      <section className="rounded-xl border border-slate-200 bg-slate-50/70 p-6 space-y-3">
+        <h3 className="font-display text-base font-bold text-slate-900">
+          {pickLang(
+            lang,
+            'Related Financial Literacy & Productivity Guides on TRENDVERSE',
+            'TRENDVERSE पर संबंधित वित्तीय साक्षरता व उत्पादकता मार्गदर्शिकाएँ',
+            'TRENDVERSE वरील संबंधित आर्थिक साक्षरता व उत्पादकता मार्गदर्शक'
+          )}
+        </h3>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {[
+            {
+              label: pickLang(
+                lang,
+                'Understanding Real Yield, Inflation Adjustment & Compounding',
+                'वास्तविक प्रतिफल, मुद्रास्फीति समायोजन और चक्रवृद्धि क्षितिज',
+                'वास्तविक परतावा, महागाई समायोजन व चक्रवाढ कालावधी'
+              ),
+              desc: pickLang(
+                lang,
+                'Compare nominal salary growth against inflation using the Fisher equation.',
+                'फ़िशर समीकरण से मुद्रास्फीति के विरुद्ध वेतन वृद्धि की वास्तविक क्रय शक्ति जांचें।',
+                'फिशर समीकरणाने महागाईविरुद्ध पगारवाढीची खरी क्रयशक्ती तपासा.'
+              ),
+              route: {
+                view: 'article',
+                slug: 'understanding-real-yield-inflation-adjustment-and-compounding-horizons',
+              } as AppRoute,
+            },
+            {
+              label: pickLang(
+                lang,
+                'Free Percentage Calculator & Raise Estimator',
+                'निःशुल्क प्रतिशत कैलकुलेटर',
+                'मोफत टक्केवारी कॅल्क्युलेटर'
+              ),
+              desc: pickLang(
+                lang,
+                'Compute percentage raises, deductions, and compensation shares locally.',
+                'वेतन वृद्धि प्रतिशत, कटौती और हिस्से की तुरंत ब्राउज़र में गणना करें।',
+                'पगारवाढ टक्केवारी, वजावट आणि वाटा थेट ब्राउझरमध्ये मोजा.'
+              ),
+              route: { view: 'tools', toolId: 'percentage-calculator' } as AppRoute,
+            },
+            {
+              label: pickLang(
+                lang,
+                'Word Counter & Resume Length Checker',
+                'शब्द गणक और संपादन टूल्स',
+                'शब्द मोजणी व लेखन साधने'
+              ),
+              desc: pickLang(
+                lang,
+                'Check cover letter readability, word count, and character limits before applying.',
+                'आवेदन करने से पहले कवर लेटर की शब्द संख्या और स्पष्टता जांचें।',
+                'अर्ज करण्यापूर्वी कव्हर लेटरची शब्द संख्या व मर्यादा तपासा.'
+              ),
+              route: { view: 'tools', toolId: 'word-counter' } as AppRoute,
+            },
+          ].map((item) => (
+            <a
+              key={item.label}
+              href={routeToUrl(item.route, lang)}
+              onClick={(e) => {
+                if (!onNavigate || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                e.preventDefault();
+                onNavigate(item.route);
+              }}
+              className="rounded-lg border border-slate-200 bg-white p-3.5 hover:border-blue-400 transition-colors cursor-pointer"
+            >
+              <div className="text-xs font-bold text-blue-700">{item.label}</div>
+              <p className="mt-1 text-xs text-slate-600 leading-relaxed">{item.desc}</p>
+            </a>
+          ))}
+        </div>
+      </section>
     </div>
   );
 };

@@ -1040,6 +1040,7 @@ export default function App() {
         {route.view === 'tools' && (
           <ToolsHub
             activeTool={route.toolId || 'word-counter'}
+            isSpecificToolRoute={Boolean(route.toolId)}
             onSelectTool={(toolId) => navigate({ view: 'tools', toolId })}
             onNavigate={navigate}
           />

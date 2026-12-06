@@ -272,6 +272,7 @@ export const EN_DICTIONARY: UiDictionary = {
     title: 'Free Online Calculators & Writing Tools',
     subtitle: 'Private, accurate tools processed 100% inside your browser with zero server data transmission.',
     guideHeading: 'Methodology & Formula Guide',
+    relatedReadingHeading: 'Related Guides & Tools on TRENDVERSE',
     browserLocalBadge: '100% Browser-Local · Zero Uploads',
     items: {
       'word-counter': {
@@ -351,6 +352,106 @@ export const EN_DICTIONARY: UiDictionary = {
           'UTF-8 byte count verifies multi-byte Devanagari and Unicode string lengths accurately.',
         ],
       },
+    },
+    hubFaqs: [
+      {
+        question: 'Are TRENDVERSE online calculators and writing tools completely private?',
+        answer: 'Yes. Every TRENDVERSE utility runs 100% inside your browser using JavaScript, so pasted drafts, dates, and numbers are never transmitted to any server.',
+      },
+      {
+        question: 'Do I need an account or subscription to use these tools?',
+        answer: 'No. All six utilities—Word Counter, Percentage Calculator, Age Calculator, Unit Converter, Text Case Converter, and Character Counter—are free with no sign-up required.',
+      },
+      {
+        question: 'Do these utilities work cleanly on mobile phones and in Hindi or Marathi?',
+        answer: 'Yes. The entire tools suite adapts responsively to mobile viewports and supports English, Hindi, and Marathi interfaces with accurate Unicode and UTF-8 calculation.',
+      },
+    ],
+    faqs: {
+      'word-counter': [
+        {
+          question: 'How does the Word Counter estimate reading time?',
+          answer: 'Reading duration divides the total whitespace-separated word count by an international adult reading average of 210 words per minute.',
+        },
+        {
+          question: 'How are top frequent terms selected?',
+          answer: 'The analyzer ignores short 1-3 character function words so meaningful nouns, verbs, and subject terms appear first.',
+        },
+        {
+          question: 'Does the Word Counter support Hindi, Marathi, and Unicode scripts?',
+          answer: 'Yes. Whitespace tokenization and character counters measure Devanagari, Latin, and Unicode text directly inside your browser.',
+        },
+      ],
+      'percentage-calculator': [
+        {
+          question: 'How does Percentage Change handle decreases vs. increases?',
+          answer: 'Percentage change computes ((New − Original) / |Original|) × 100, displaying negative values for reductions and positive values for growth.',
+        },
+        {
+          question: 'What happens if the denominator or original value is zero?',
+          answer: 'The calculator validates every input and displays a safe notice rather than dividing by zero or producing NaN.',
+        },
+        {
+          question: 'Can I use this tool for inflation or fee comparisons?',
+          answer: 'Yes. Use Mode 3 to measure price changes and Mode 1 to compute fee percentages on any base figure before consulting our Real Yield guide.',
+        },
+      ],
+      'age-calculator': [
+        {
+          question: 'How does the Age Calculator handle leap years and 28–31 day months?',
+          answer: 'It calculates chronological years, months, and days using exact calendar month lengths from the preceding month, accounting for February 29 leap years.',
+        },
+        {
+          question: 'Can I check someone’s age on a past or future eligibility date?',
+          answer: 'Yes. Set the “Age at Date” field to any target cutoff date (such as an exam or scholarship deadline) to see exact age as of that day.',
+        },
+        {
+          question: 'Does it also show total days elapsed and next birthday countdown?',
+          answer: 'Yes. Alongside years, months, and days, it calculates total days lived, full elapsed weeks, and days remaining until the next birthday.',
+        },
+      ],
+      'unit-converter': [
+        {
+          question: 'What is the difference between GB (Gigabytes) and GiB (Gibibytes)?',
+          answer: 'Gigabytes (GB) use decimal base-1000 powers (1 GB = 1,000,000,000 bytes), while Gibibytes (GiB) follow IEC binary base-1024 powers (1 GiB = 1,073,741,824 bytes).',
+        },
+        {
+          question: 'How accurate are length and weight conversion factors?',
+          answer: 'Length and mass conversions use exact international SI definitions (such as 1 inch = 2.54 cm and 1 pound = 0.45359237 kg).',
+        },
+        {
+          question: 'Which unit categories are included in the Unit Converter?',
+          answer: 'You can switch between Length, Mass / Weight, Temperature (Celsius, Fahrenheit, Kelvin), Digital Storage, and Speed.',
+        },
+      ],
+      'text-case-converter': [
+        {
+          question: 'What is the difference between camelCase, snake_case, and kebab-case?',
+          answer: 'camelCase capitalizes subsequent words without spaces (like pageTitle), snake_case joins lowercase words with underscores, and kebab-case joins them with hyphens for URLs or CSS.',
+        },
+        {
+          question: 'How does Title Case differ from Sentence case?',
+          answer: 'Title Case capitalizes the first letter of each major word for headlines, whereas Sentence case capitalizes only the first letter of the sentence.',
+        },
+        {
+          question: 'Is my copied text stored anywhere when I click Copy output?',
+          answer: 'No. Case transformations run locally in memory and copy directly to your device clipboard using browser APIs.',
+        },
+      ],
+      'character-counter': [
+        {
+          question: 'What is the ideal length for SEO titles and meta descriptions?',
+          answer: 'Keeping SEO titles at or below 60 characters and meta descriptions between 120 and 160 characters generally helps avoid truncation in desktop and mobile search snippets.',
+        },
+        {
+          question: 'Why are UTF-8 bytes sometimes higher than the character count?',
+          answer: 'ASCII characters take 1 byte in UTF-8, whereas Devanagari (Hindi/Marathi) letters, accented symbols, and emojis use 2 to 4 bytes per character.',
+        },
+        {
+          question: 'Why does character count differ with vs. without spaces?',
+          answer: 'Total characters include spaces and punctuation for strict field limits, while non-space count measures only visible characters for word-density checks.',
+        },
+      ],
     },
     wordCounter: {
       inputLabel: 'Paste or type text to analyze',
@@ -439,6 +540,56 @@ export const EN_DICTIONARY: UiDictionary = {
       scholarships: 'Scholarships',
       government: 'Government',
       tools: 'Career Tools',
+    },
+    tabSeo: {
+      overview: {
+        heading: 'Discover Opportunities. Build Your Future.',
+        title: 'TRENDVERSE CAREERS — Jobs, Internships & Scholarships',
+        description:
+          'Free international portal for verified jobs, student internships, remote work, scholarships, government recruitment links, and career tools.',
+      },
+      jobs: {
+        heading: 'Global Job Search Across Verified Public Boards',
+        title: 'Global Job Search — TRENDVERSE CAREERS',
+        description:
+          'Search verified remote, hybrid, and on-site openings sourced from free public job boards and official employer career pages.',
+      },
+      internships: {
+        heading: 'Student Internships & Paid Entry Roles Worldwide',
+        title: 'Student Internships & Paid Roles — TRENDVERSE CAREERS',
+        description:
+          'Discover verified student internships, working-student roles, remote internships, and free career preparation resources worldwide.',
+      },
+      remote: {
+        heading: 'Remote & Work-From-Home Openings by Timezone',
+        title: 'Remote & Work From Home Jobs — TRENDVERSE CAREERS',
+        description:
+          'Explore global remote and work-from-home roles with transparent region eligibility, compensation details, and timezone alignment.',
+      },
+      fresher: {
+        heading: 'Student Opportunity Center & Fresher Graduate Roles',
+        title: 'Student Opportunity Center & Fresher Jobs — TRENDVERSE CAREERS',
+        description:
+          'Explore entry-level fresher jobs, apprenticeships, graduate programmes, fellowships, free certifications, and student competitions.',
+      },
+      scholarships: {
+        heading: 'International Scholarships & Research Funding Directory',
+        title: 'International Scholarship Directory — TRENDVERSE CAREERS',
+        description:
+          'Official university and government scholarships, NSF and UKRI research funding feeds, eligibility rules, and direct application links.',
+      },
+      government: {
+        heading: 'Official Government Recruitment Portals Worldwide',
+        title: 'Official Government Recruitment Portals — TRENDVERSE CAREERS',
+        description:
+          'Official country-specific civil service and public sector recruitment portals for India, USA, UK, Canada, Australia, Germany, UAE, and Japan.',
+      },
+      tools: {
+        heading: 'Free Browser-Local Student & Career Preparation Tools',
+        title: 'Free Student & Career Tools — TRENDVERSE CAREERS',
+        description:
+          'Free browser-local Resume Builder, ATS Resume Checker, Cover Letter Builder, Interview Practice, Salary Calculator, and Trackers.',
+      },
     },
     searchPlaceholder: 'Search role, skill, or organization...',
     countryFilterLabel: 'Country / Region',

@@ -467,6 +467,29 @@ function renderNoscriptFooterLinks(lang: LanguageCode): string {
   `.trim();
 }
 
+function buildFaqPageNode(
+  pageUrl: string,
+  lang: LanguageCode,
+  faqs?: Array<{ question: string; answer: string }>
+): Record<string, unknown>[] {
+  if (!faqs || faqs.length === 0) return [];
+  return [
+    {
+      '@type': 'FAQPage',
+      '@id': `${pageUrl}#faq`,
+      inLanguage: lang,
+      mainEntity: faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    },
+  ];
+}
+
 function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCode): RouteSeoData {
   const t = getServerDictionary(lang);
   const article = getLocalizedArticle(baseArticle, lang);
@@ -504,6 +527,15 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
             `<li><a href="${escapeHtml(resolveRoutePathForLink(l.route, lang))}">${escapeHtml(l.label)}</a> — ${escapeHtml(l.description)}</li>`
         )
         .join('')}</ul></section>`
+    : '';
+
+  const faqsNoscriptHtml = article.faqs?.length
+    ? `<section><h2>${escapeHtml(t.article.faqHeading)}</h2>${article.faqs
+        .map(
+          (faq) =>
+            `<div><h3>${escapeHtml(faq.question)}</h3><p>${escapeHtml(faq.answer)}</p></div>`
+        )
+        .join('')}</section>`
     : '';
 
   const sourcesHtml = article.sources.length
@@ -614,6 +646,7 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
             { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
           ],
         },
+        ...(!isDraft ? buildFaqPageNode(canonicalUrl, lang, article.faqs) : []),
       ],
     },
     noscriptHtml: `
@@ -624,6 +657,7 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
           <p>${escapeHtml(article.subtitle)}</p>
           <p>${escapeHtml(t.article.authorBy)} ${escapeHtml(article.authorName)} · ${escapeHtml(t.common.published)} ${escapeHtml(article.publishedAt)} · ${escapeHtml(t.common.updated)} ${escapeHtml(article.updatedAt)}</p>
           ${sectionsHtml}
+          ${faqsNoscriptHtml}
           ${contextualLinksHtml}
           ${sourcesHtml}
           ${relatedNoscriptHtml}
@@ -649,7 +683,9 @@ function buildCategorySeo(
   const title =
     lang === 'en'
       ? `${localizedCat.name} — News, Analysis & Explainers | TRENDVERSE`
-      : `${localizedCat.name} — ${t.common.brandName}`;
+      : lang === 'hi'
+      ? `${localizedCat.name} — समाचार व विश्लेषण | TRENDVERSE हिन्दी`
+      : `${localizedCat.name} — बातम्या व विश्लेषण | TRENDVERSE मराठी`;
   const description = truncateWordBoundary(localizedCat.seoDescription, 158);
   const matching = EVERGREEN_ARTICLES.filter(
     (a) => a.category === category.slug && a.editorialStatus !== 'draft-pending-review'
@@ -804,6 +840,48 @@ export function resolveRouteSeo(
     const appLabel = validToolId
       ? `TRENDVERSE ${t.tools.items[validToolId].name}`
       : t.tools.title;
+    const toolFaqs = validToolId ? t.tools.faqs[validToolId] : t.tools.hubFaqs;
+    const toolGuide = validToolId ? t.tools.guides[validToolId] : undefined;
+
+    const toolGuideNoscript = toolGuide
+      ? `<section><h2>${escapeHtml(toolGuide.heading)}</h2><p>${escapeHtml(toolGuide.overview)}</p><ul>${toolGuide.points
+          .map((pt) => `<li>${escapeHtml(pt)}</li>`)
+          .join('')}</ul></section>`
+      : '';
+
+    const toolFaqsNoscript = `<section><h2>${escapeHtml(t.article.faqHeading)}</h2>${toolFaqs
+      .map(
+        (faq) =>
+          `<div><h3>${escapeHtml(faq.question)}</h3><p>${escapeHtml(faq.answer)}</p></div>`
+      )
+      .join('')}</section>`;
+
+    const relatedLinks: Array<{ href: string; label: string }> =
+      validToolId === 'percentage-calculator'
+        ? [
+            {
+              href: localizePath('/article/understanding-real-yield-inflation-adjustment-and-compounding-horizons', lang),
+              label: 'Understanding Real Yield, Inflation Adjustment, and Compounding Horizons',
+            },
+            {
+              href: localizePath('/careers/tools', lang),
+              label: t.careers.tabs.tools,
+            },
+          ]
+        : [
+            {
+              href: localizePath('/article/engineering-zero-cls-digital-publications-for-global-mobile-readers', lang),
+              label: 'Engineering Zero-CLS Digital Publications for Global Mobile Readers',
+            },
+            {
+              href: localizePath('/tools/character-counter', lang),
+              label: t.tools.items['character-counter'].name,
+            },
+          ];
+
+    const relatedToolsNoscript = `<section><h2>${escapeHtml(t.tools.relatedReadingHeading)}</h2><ul>${relatedLinks
+      .map((item) => `<li><a href="${item.href}">${escapeHtml(item.label)}</a></li>`)
+      .join('')}</ul></section>`;
 
     return {
       lang,
@@ -840,12 +918,16 @@ export function resolveRouteSeo(
                 : []),
             ],
           },
+          ...buildFaqPageNode(canonicalUrl, lang, toolFaqs),
         ],
       },
       noscriptHtml: `
         <main>
           <h1>${escapeHtml(validToolId ? t.tools.items[validToolId].name : t.tools.title)}</h1>
           <p>${escapeHtml(description)}</p>
+          ${toolGuideNoscript}
+          ${toolFaqsNoscript}
+          ${relatedToolsNoscript}
           <ul>
             ${TOOL_SEO_ITEMS.map((item) => {
               const locTool = t.tools.items[item.id];
@@ -941,13 +1023,10 @@ export function resolveRouteSeo(
     const tabKey = parts[1] || 'overview';
     const cfg = CAREERS_TAB_SEO.find((c) => c.tab === tabKey) || CAREERS_TAB_SEO[0];
     const localizedTabLabel = t.careers.tabs[cfg.tab] || cfg.label;
-    const title =
-      lang === 'en'
-        ? cfg.title
-        : cfg.tab === 'overview'
-        ? `${t.careers.portalTitle} — ${t.careers.portalBadge}`
-        : `${localizedTabLabel} — ${t.careers.portalTitle}`;
-    const description = lang === 'en' ? cfg.description : t.careers.portalSubtitle;
+    const tabSeo = t.careers.tabSeo[cfg.tab];
+    const title = tabSeo?.title || cfg.title;
+    const description = tabSeo?.description || cfg.description;
+    const heading = tabSeo?.heading || title;
     const canonicalUrl = `${origin}${localizePath(cfg.path, lang)}`;
     const careersOverviewUrl = `${origin}${localizePath('/careers', lang)}`;
 
@@ -977,6 +1056,11 @@ export function resolveRouteSeo(
       });
     }
 
+    const careerToolsLinks =
+      cfg.tab === 'tools'
+        ? `<section><h2>${escapeHtml(t.tools.relatedReadingHeading)}</h2><ul><li><a href="${localizePath('/article/understanding-real-yield-inflation-adjustment-and-compounding-horizons', lang)}">Understanding Real Yield, Inflation Adjustment, and Compounding Horizons</a></li><li><a href="${localizePath('/tools/percentage-calculator', lang)}">${escapeHtml(t.tools.items['percentage-calculator'].name)}</a></li></ul></section>`
+        : '';
+
     return {
       lang,
       title,
@@ -990,7 +1074,7 @@ export function resolveRouteSeo(
       jsonLd: { '@context': 'https://schema.org', '@graph': graph },
       noscriptHtml: `
         <main>
-          <h1>${escapeHtml(title)}</h1>
+          <h1>${escapeHtml(heading)}</h1>
           <p>${escapeHtml(description)}</p>
           <ul>
             ${CAREERS_TAB_SEO.map((item) => {
@@ -998,6 +1082,7 @@ export function resolveRouteSeo(
               return `<li><a href="${localizePath(item.path, lang)}">${escapeHtml(label)}</a></li>`;
             }).join('')}
           </ul>
+          ${careerToolsLinks}
           ${renderNoscriptFooterLinks(lang)}
         </main>
       `.trim(),

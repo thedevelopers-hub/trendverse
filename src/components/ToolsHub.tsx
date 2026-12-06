@@ -7,6 +7,7 @@ import { pickLang, useI18n } from '../i18n/index';
 
 interface ToolsHubProps {
   activeTool: ToolId;
+  isSpecificToolRoute?: boolean;
   onSelectTool: (toolId: ToolId) => void;
   onNavigate: (route: AppRoute) => void;
 }
@@ -19,69 +20,6 @@ const TOOL_IDS: ToolId[] = [
   'text-case-converter',
   'character-counter',
 ];
-
-const TOOL_GUIDES: Record<
-  ToolId,
-  { heading: string; overview: string; points: string[] }
-> = {
-  'word-counter': {
-    heading: 'How Word Count & Reading Time Are Calculated',
-    overview:
-      'Editorial desks, academic writers, and SEO editors use word density and reading duration estimates to pace articles clearly.',
-    points: [
-      'Words are tokenized on whitespace boundaries, matching standard word-processor counts.',
-      'Estimated reading time uses an international adult average of 210 words per minute.',
-      'Keyword frequency ignores short 1-3 character function words so meaningful topics surface naturally.',
-    ],
-  },
-  'percentage-calculator': {
-    heading: 'Percentage Formulas Used',
-    overview:
-      'Designed for quick cross-border business literacy, inflation comparisons, discounts, and academic grading.',
-    points: [
-      'Percentage of value: (P / 100) × Total.',
-      'Percentage share: (Part / Whole) × 100.',
-      'Percentage change: ((New − Original) / |Original|) × 100, guarding cleanly against division by zero.',
-    ],
-  },
-  'age-calculator': {
-    heading: 'Chronological Calendar Age Rules',
-    overview:
-      'Computes exact age across varying month lengths and leap years for passport, scholarship, and eligibility checks.',
-    points: [
-      'Months borrow exact calendar day counts from the preceding month rather than approximating 30-day months.',
-      'Displays total elapsed days, full weeks, and exact days remaining until the next anniversary.',
-    ],
-  },
-  'unit-converter': {
-    heading: 'International SI & Binary Standards',
-    overview:
-      'Supports everyday metric-imperial conversions alongside decimal (KB/GB) and IEC binary (MiB/GiB) computing units.',
-    points: [
-      'Length and mass factors follow international SI standards (1 inch = 2.54 cm, 1 lb = 0.45359237 kg).',
-      'Digital storage separates decimal base-1000 units (GB) from binary base-1024 units (GiB).',
-    ],
-  },
-  'text-case-converter': {
-    heading: 'Editorial & Developer Case Conventions',
-    overview:
-      'Switch smoothly between publication headline formats and software identifier naming conventions.',
-    points: [
-      'Title Case and Sentence case support clean article headlines and editorial formatting.',
-      'camelCase, snake_case, and kebab-case normalize punctuation and mixed camel boundaries automatically.',
-    ],
-  },
-  'character-counter': {
-    heading: 'SEO Snippet Width & UTF-8 Byte Sizing',
-    overview:
-      'Useful for preparing search engine titles, meta descriptions, social captions, and database text constraints.',
-    points: [
-      'Search titles under 60 characters generally avoid truncation in desktop and mobile SERPs.',
-      'Meta descriptions between 120 and 160 characters provide concise context without clipping.',
-      'UTF-8 byte count helps verify multi-byte international script storage limits.',
-    ],
-  },
-};
 
 type UnitCategory = 'length' | 'mass' | 'temperature' | 'data' | 'speed';
 
@@ -124,7 +62,12 @@ const UNIT_FACTORS: Record<
   },
 };
 
-export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, onNavigate }) => {
+export const ToolsHub: React.FC<ToolsHubProps> = ({
+  activeTool,
+  isSpecificToolRoute = false,
+  onSelectTool,
+  onNavigate,
+}) => {
   const { lang, t } = useI18n();
 
   // 1. Word Counter State
@@ -402,6 +345,131 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
   }, [charText, lang]);
 
   const activeGuide = t.tools.guides[activeTool];
+  const activeFaqs = isSpecificToolRoute ? t.tools.faqs[activeTool] : t.tools.hubFaqs;
+
+  const contextualResources = useMemo(() => {
+    const resources: Array<{ label: string; description: string; route: AppRoute }> = [];
+    if (activeTool === 'word-counter' || activeTool === 'character-counter' || activeTool === 'text-case-converter') {
+      resources.push({
+        label: pickLang(
+          lang,
+          'Engineering Zero-CLS Digital Publications for Global Mobile Readers',
+          'वैश्विक मोबाइल पाठकों के लिए ज़ीरो-CLS डिजिटल प्रकाशन इंजीनियरिंग',
+          'जागतिक मोबाईल वाचकांसाठी झिरो-CLS डिजिटल प्रकाशन अभियांत्रिकी'
+        ),
+        description: pickLang(
+          lang,
+          'See how semantic HTML5, Core Web Vitals, and readable typography pair with concise SEO metadata.',
+          'जानें कि सिमेंटिक HTML5 और Core Web Vitals संक्षिप्त SEO मेटाडेटा के साथ कैसे काम करते हैं।',
+          'सिमेंटिक HTML5 आणि Core Web Vitals अचूक SEO मेटाडेटासोबत कसे कार्य करतात ते वाचा.'
+        ),
+        route: { view: 'article', slug: 'engineering-zero-cls-digital-publications-for-global-mobile-readers' },
+      });
+      if (activeTool !== 'character-counter') {
+        resources.push({
+          label: t.tools.items['character-counter'].name,
+          description: t.tools.items['character-counter'].description,
+          route: { view: 'tools', toolId: 'character-counter' },
+        });
+      }
+      if (activeTool !== 'word-counter') {
+        resources.push({
+          label: t.tools.items['word-counter'].name,
+          description: t.tools.items['word-counter'].description,
+          route: { view: 'tools', toolId: 'word-counter' },
+        });
+      }
+    } else if (activeTool === 'percentage-calculator') {
+      resources.push({
+        label: pickLang(
+          lang,
+          'Understanding Real Yield, Inflation Adjustment, and Compounding Horizons',
+          'वास्तविक प्रतिफल, मुद्रास्फीति समायोजन और चक्रवृद्धि क्षितिज को समझना',
+          'वास्तविक परतावा, महागाई समायोजन आणि चक्रवाढ कालावधी समजून घ्या'
+        ),
+        description: pickLang(
+          lang,
+          'Apply percentage calculations to the Fisher equation and compare long-term fee compounding.',
+          'फ़िशर समीकरण और दीर्घकालीन शुल्क चक्रवाढ पर प्रतिशत गणना लागू करना सीखें।',
+          'फिशर समीकरण आणि दीर्घकालीन शुल्क चक्रवाढवर टक्केवारीचे नियम कसे लागू होतात ते पहा.'
+        ),
+        route: { view: 'article', slug: 'understanding-real-yield-inflation-adjustment-and-compounding-horizons' },
+      });
+      resources.push({
+        label: pickLang(
+          lang,
+          'How Central Banks Measure Core Inflation and Household Purchasing Power',
+          'केंद्रीय बैंक कोर मुद्रास्फीति और क्रय शक्ति कैसे मापते हैं',
+          'मध्यवर्ती बँका कोअर महागाई आणि क्रयशक्ती कशी मोजतात'
+        ),
+        description: pickLang(
+          lang,
+          'Explore weighted CPI expenditure shares and headline vs. core inflation mechanics.',
+          'भारित CPI व्यय हिस्से और हेडलाइन बनाम कोर मुद्रास्फीति को समझें।',
+          'भारित CPI खर्च हिस्सा आणि हेडलाइन विरुद्ध कोअर महागाईची रचना पहा.'
+        ),
+        route: { view: 'article', slug: 'how-central-banks-measure-core-inflation-and-purchasing-power' },
+      });
+      resources.push({
+        label: t.careers.highlightTracks.tools.title,
+        description: t.careers.highlightTracks.tools.subtitle,
+        route: { view: 'careers', tab: 'tools', toolId: 'salary-calculator' },
+      });
+    } else if (activeTool === 'age-calculator') {
+      resources.push({
+        label: t.careers.highlightTracks.scholarships.title,
+        description: t.careers.highlightTracks.scholarships.subtitle,
+        route: { view: 'careers', tab: 'scholarships' },
+      });
+      resources.push({
+        label: t.careers.highlightTracks.government.title,
+        description: t.careers.highlightTracks.government.subtitle,
+        route: { view: 'careers', tab: 'government' },
+      });
+      resources.push({
+        label: t.tools.items['percentage-calculator'].name,
+        description: t.tools.items['percentage-calculator'].description,
+        route: { view: 'tools', toolId: 'percentage-calculator' },
+      });
+    } else {
+      resources.push({
+        label: pickLang(
+          lang,
+          'Global Maritime Chokepoints and Modern Supply Chain Resilience',
+          'वैश्विक समुद्री व्यापार गलियारे और आधुनिक आपूर्ति श्रृंखला की मज़बूती',
+          'जागतिक सागरी व्यापार मार्ग आणि आधुनिक पुरवठा साखळीची क्षमता'
+        ),
+        description: pickLang(
+          lang,
+          'Connect metric distance, container throughput, and speed measurements to global logistics.',
+          'मीट्रिक दूरी, कंटेनर मात्रा और गति मापन को वैश्विक व्यापार से जोड़ें।',
+          'मेट्रिक अंतर, कंटेनर क्षमता आणि वेग मापन जागतिक व्यापाराशी कसे जोडलेले आहेत ते पहा.'
+        ),
+        route: { view: 'article', slug: 'understanding-global-maritime-chokepoints-and-supply-chains' },
+      });
+      resources.push({
+        label: pickLang(
+          lang,
+          'How Adaptive Bitrate Streaming Delivers 4K Cinema Across Variable Networks',
+          'एडाप्टिव्ह बिटरेट स्ट्रीमिंग बदलते नेटवर्क पर 4K सिनेमा कैसे पहुँचाती है',
+          'अ‍ॅडॅप्टिव्ह बिटरेट स्ट्रीमिंग बदलत्या नेटवर्कवर 4K चित्रपट कसे पोहोचवते'
+        ),
+        description: pickLang(
+          lang,
+          'Convert between decimal MB/GB and binary MiB/GiB used in OTT video streaming.',
+          'OTT वीडियो स्ट्रीमिंग में उपयोग होने वाली दशमलव MB/GB और बाइनरी MiB/GiB इकाइयों को बदलें।',
+          'OTT व्हिडिओ स्ट्रीमिंगमधील दशमान MB/GB आणि बायनरी MiB/GiB एककांचे रूपांतर पहा.'
+        ),
+        route: { view: 'article', slug: 'how-adaptive-bitrate-streaming-delivers-4k-cinema-worldwide' },
+      });
+      resources.push({
+        label: t.tools.items['percentage-calculator'].name,
+        description: t.tools.items['percentage-calculator'].description,
+        route: { view: 'tools', toolId: 'percentage-calculator' },
+      });
+    }
+    return resources;
+  }, [activeTool, lang, t.careers.highlightTracks, t.tools.items]);
 
   return (
     <div>
@@ -419,16 +487,34 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             >
               {t.common.home}
             </a>{' '}
-            / <span className="text-slate-200">{t.footer.freeOnlineTools}</span>
+            /{' '}
+            {isSpecificToolRoute ? (
+              <>
+                <a
+                  href={routeToUrl({ view: 'tools' }, lang)}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    onNavigate({ view: 'tools' });
+                  }}
+                  className="hover:text-white cursor-pointer"
+                >
+                  {t.footer.freeOnlineTools}
+                </a>{' '}
+                / <span className="text-slate-200">{t.tools.items[activeTool].name}</span>
+              </>
+            ) : (
+              <span className="text-slate-200">{t.footer.freeOnlineTools}</span>
+            )}
           </nav>
           <p className="text-xs font-semibold uppercase tracking-wider text-blue-400 mb-2">
             {t.tools.kicker}
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-semibold text-white">
-            {t.tools.title}
+            {isSpecificToolRoute ? t.tools.items[activeTool].name : t.tools.title}
           </h1>
           <p className="mt-2.5 max-w-2xl text-sm sm:text-base text-slate-300">
-            {t.tools.subtitle}
+            {isSpecificToolRoute ? t.tools.items[activeTool].description : t.tools.subtitle}
           </p>
         </div>
       </section>
@@ -883,9 +969,9 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
             )}
             {/* Helpful Tool Methodology & Reference Guide */}
             <section className="mt-8 border-t border-slate-200 pt-6 space-y-2.5">
-              <h3 className="font-display text-lg font-semibold text-slate-900">
+              <h2 className="font-display text-lg font-semibold text-slate-900">
                 {activeGuide.heading}
-              </h3>
+              </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
                 {activeGuide.overview}
               </p>
@@ -895,14 +981,55 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({ activeTool, onSelectTool, on
                 ))}
               </ul>
             </section>
+
+            {/* Visible Tool FAQs (aligned with FAQPage JSON-LD) */}
+            <section className="mt-8 border-t border-slate-200 pt-6 space-y-4">
+              <h2 className="font-display text-lg font-semibold text-slate-900">
+                {t.article.faqHeading}
+              </h2>
+              <div className="space-y-3">
+                {activeFaqs.map((faq) => (
+                  <div key={faq.question} className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
+                    <h3 className="text-sm font-semibold text-slate-900">{faq.question}</h3>
+                    <p className="mt-1.5 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                      {faq.answer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Reciprocal Contextual Internal Guides & Tools */}
+            <section className="mt-8 border-t border-slate-200 pt-6 space-y-3">
+              <h2 className="font-display text-lg font-semibold text-slate-900">
+                {t.tools.relatedReadingHeading}
+              </h2>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {contextualResources.map((item) => (
+                  <a
+                    key={item.label}
+                    href={routeToUrl(item.route, lang)}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      onNavigate(item.route);
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white p-3.5 hover:border-blue-400 hover:bg-blue-50/40 transition-colors cursor-pointer"
+                  >
+                    <div className="text-sm font-semibold text-blue-700">{item.label}</div>
+                    <p className="mt-1 text-xs text-slate-600 leading-relaxed">{item.description}</p>
+                  </a>
+                ))}
+              </div>
+            </section>
           </div>
 
           <aside className="lg:col-span-4 space-y-6">
             <AdSlot variant="rectangle" slotName="tools-sidebar" />
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-              <h3 className="font-display text-lg font-semibold text-slate-900 mb-2">
+              <h2 className="font-display text-lg font-semibold text-slate-900 mb-2">
                 {t.tools.browserLocalBadge}
-              </h3>
+              </h2>
               <p className="text-xs leading-relaxed text-slate-600">
                 {pickLang(
                   lang,

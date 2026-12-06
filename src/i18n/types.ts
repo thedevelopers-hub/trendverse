@@ -304,9 +304,12 @@ export interface UiDictionary {
     title: string;
     subtitle: string;
     guideHeading: string;
+    relatedReadingHeading: string;
     browserLocalBadge: string;
     items: Record<ToolId, { name: string; description: string }>;
     guides: Record<ToolId, { heading: string; overview: string; points: string[] }>;
+    hubFaqs: Array<{ question: string; answer: string }>;
+    faqs: Record<ToolId, Array<{ question: string; answer: string }>>;
     wordCounter: {
       inputLabel: string;
       placeholder: string;
@@ -387,6 +390,10 @@ export interface UiDictionary {
       government: string;
       tools: string;
     };
+    tabSeo: Record<
+      'overview' | 'jobs' | 'internships' | 'remote' | 'fresher' | 'scholarships' | 'government' | 'tools',
+      { heading: string; title: string; description: string }
+    >;
     searchPlaceholder: string;
     countryFilterLabel: string;
     modeFilterLabel: string;

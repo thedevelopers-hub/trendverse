@@ -83,6 +83,76 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes liveWireRingPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.35);
+    opacity: 0;
+  }
+}
+
+@keyframes liveWireDotGlow {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35), 0 0 6px rgba(16, 185, 129, 0.45);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.42), 0 0 10px rgba(52, 211, 153, 0.68);
+  }
+}
+
+@keyframes liveWireHeadingColorBlink {
+  0%, 15%, 85%, 100% {
+    color: #FF8C00;
+    text-shadow: 0 0 8px rgba(255, 140, 0, 0.28);
+  }
+  40%, 60% {
+    color: #00E676;
+    text-shadow: 0 0 8px rgba(0, 230, 118, 0.28);
+  }
+}
+
+.live-wire-dot-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+}
+
+.live-wire-pulse-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background-color: rgba(52, 211, 153, 0.55);
+  animation: liveWireRingPulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
+}
+
+.live-wire-dot {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background-color: #34d399;
+  animation: liveWireDotGlow 1.8s ease-in-out infinite;
+}
+
+.live-wire-heading-blink {
+  color: #FF8C00;
+  animation: liveWireHeadingColorBlink 0.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -92,4 +162,20 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+  .live-wire-pulse-ring {
+    animation: none !important;
+    opacity: 0 !important;
+    transform: none !important;
+  }
+  .live-wire-dot {
+    animation: none !important;
+    transform: none !important;
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.28);
+  }
+  .live-wire-heading-blink {
+    animation: none !important;
+    color: #00E676 !important;
+    text-shadow: none !important;
+  }
 }
+

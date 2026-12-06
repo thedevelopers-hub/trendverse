@@ -236,6 +236,29 @@ export function syncLiveNewsSchema(
   }
 }
 
+function buildFaqPageNode(
+  pageUrl: string,
+  lang: LanguageCode,
+  faqs?: Array<{ question: string; answer: string }>
+): Record<string, unknown>[] {
+  if (!faqs || faqs.length === 0) return [];
+  return [
+    {
+      '@type': 'FAQPage',
+      '@id': `${pageUrl}#faq`,
+      inLanguage: lang,
+      mainEntity: faqs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    },
+  ];
+}
+
 function buildCoreGraphNodes(
   origin: string,
   pageUrl: string,
@@ -437,6 +460,7 @@ export function applySeoForArticle(article: Article, lang: LanguageCode = 'en'):
           { '@type': 'ListItem', position: 3, name: article.title, item: canonicalUrl },
         ],
       },
+      ...(!isDraft && !article.externalUrl ? buildFaqPageNode(canonicalUrl, lang, article.faqs) : []),
     ],
   });
 }
@@ -447,7 +471,9 @@ export function applySeoForCategory(category: CategoryInfo, lang: LanguageCode =
   const title =
     lang === 'en'
       ? `${localizedCat.name} — News, Analysis & Explainers | TRENDVERSE`
-      : `${localizedCat.name} — ${t.common.brandName}`;
+      : lang === 'hi'
+      ? `${localizedCat.name} — समाचार व विश्लेषण | TRENDVERSE हिन्दी`
+      : `${localizedCat.name} — बातम्या व विश्लेषण | TRENDVERSE मराठी`;
   const desc = truncateWordBoundary(localizedCat.seoDescription, 158);
   const origin = getCanonicalOrigin();
   const basePath = `/search/label/${encodeURIComponent(category.bloggerLabel)}`;
@@ -512,6 +538,8 @@ export function applySeoForTools(toolId?: string, lang: LanguageCode = 'en'): vo
   upsertCanonical(toolsUrl);
   upsertHreflangLinks(origin, basePath);
 
+  const toolFaqs = validToolId ? t.tools.faqs[validToolId] : t.tools.hubFaqs;
+
   setRouteJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -537,6 +565,7 @@ export function applySeoForTools(toolId?: string, lang: LanguageCode = 'en'): vo
             : []),
         ],
       },
+      ...buildFaqPageNode(toolsUrl, lang, toolFaqs),
     ],
   });
 }
@@ -836,13 +865,9 @@ export function applySeoForCareers(tab: string, lang: LanguageCode = 'en'): void
   const validTab = (tab in CAREERS_SEO_MAP ? tab : 'overview') as keyof typeof t.careers.tabs;
   const cfg = CAREERS_SEO_MAP[validTab] || CAREERS_SEO_MAP.overview;
   const localizedLabel = t.careers.tabs[validTab] || cfg.label;
-  const title =
-    lang === 'en'
-      ? cfg.title
-      : validTab === 'overview'
-      ? `${t.careers.portalTitle} — ${t.careers.portalBadge}`
-      : `${localizedLabel} — ${t.careers.portalTitle}`;
-  const desc = lang === 'en' ? cfg.desc : t.careers.portalSubtitle;
+  const tabSeo = t.careers.tabSeo[validTab];
+  const title = tabSeo?.title || cfg.title;
+  const desc = tabSeo?.description || cfg.desc;
 
   const origin = getCanonicalOrigin();
   const canonicalUrl = `${origin}${localizePath(cfg.path, lang)}`;

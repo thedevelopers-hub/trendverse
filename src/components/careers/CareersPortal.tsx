@@ -582,10 +582,10 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
                 <span className="text-emerald-400">{t.careers.portalBadge}</span>
               </div>
               <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                {t.careers.highlightHeading}
+                {t.careers.tabSeo[activeTab]?.heading || t.careers.highlightHeading}
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-slate-300 leading-relaxed">
-                {t.careers.portalSubtitle}
+                {t.careers.tabSeo[activeTab]?.description || t.careers.portalSubtitle}
               </p>
             </div>
 
@@ -1767,6 +1767,7 @@ export const CareersPortal: React.FC<CareersPortalProps> = ({
               setActiveTool(tTool);
               onNavigate({ view: 'careers', tab: 'tools', toolId: tTool });
             }}
+            onNavigate={onNavigate}
             applications={profile.applications}
             onSaveApplications={(nextApps) =>
               updateProfile((p) => ({ ...p, applications: nextApps }))
