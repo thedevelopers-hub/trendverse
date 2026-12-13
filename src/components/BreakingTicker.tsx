@@ -3,6 +3,7 @@ import { ArrowUpRight, Radio, RefreshCw } from 'lucide-react';
 import { LiveNewsItem } from '../../server/types';
 import { formatRelativeTime } from '../utils/timeFormat';
 import { useI18n } from '../i18n/index';
+import { trackOutboundSourceClick } from '../utils/thirdPartyScripts';
 
 interface BreakingTickerProps {
   items: LiveNewsItem[];
@@ -55,6 +56,13 @@ export const BreakingTicker: React.FC<BreakingTickerProps> = ({
               href={currentItem.url}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackOutboundSourceClick({
+                  publisher: currentItem.publisher,
+                  destinationUrl: currentItem.url,
+                  location: 'breaking_ticker',
+                })
+              }
               className="group flex items-center gap-2 min-w-0 text-xs sm:text-sm text-slate-100 hover:text-blue-300 transition-colors"
             >
               <span className="truncate font-medium">{currentItem.title}</span>

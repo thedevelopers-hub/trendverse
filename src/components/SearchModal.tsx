@@ -5,7 +5,11 @@ import { getLocalizedAiTools, getLocalizedArticles } from '../data/localizedCont
 import { pickLang, useI18n } from '../i18n/index';
 import { AppRoute, Article, ToolId } from '../types/editorial';
 import { formatRelativeTime } from '../utils/timeFormat';
-import { trackFormSubmit } from '../utils/thirdPartyScripts';
+import {
+  trackOutboundSourceClick,
+  trackSearch,
+  trackSearchResultClick,
+} from '../utils/thirdPartyScripts';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -181,10 +185,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             e.preventDefault();
             recordSearch(query);
             if (query.trim().length >= 2) {
-              trackFormSubmit({
-                formName: 'site_search',
-                formLocation: 'search_modal',
-                formCategory: scopeFilter,
+              trackSearch({
+                scopeFilter,
+                queryLength: query.trim().length,
+                dateFilter,
               });
             }
           }}
@@ -311,7 +315,19 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    onClick={() => recordSearch(query)}
+                    onClick={() => {
+                      recordSearch(query);
+                      trackSearchResultClick({
+                        resultType: 'news',
+                        resultId: item.publisher,
+                        scopeFilter,
+                      });
+                      trackOutboundSourceClick({
+                        publisher: item.publisher,
+                        destinationUrl: item.url,
+                        location: 'search_modal_news',
+                      });
+                    }}
                     className="flex items-start justify-between gap-4 py-2.5 px-2 rounded-lg hover:bg-slate-50"
                   >
                     <div>
@@ -341,6 +357,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     type="button"
                     onClick={() => {
                       recordSearch(query);
+                      trackSearchResultClick({
+                        resultType: 'article',
+                        resultId: article.slug,
+                        scopeFilter,
+                      });
                       onNavigate({ view: 'article', slug: article.slug });
                       onClose();
                     }}
@@ -374,6 +395,19 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     href={tr.trendsExploreUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      recordSearch(query);
+                      trackSearchResultClick({
+                        resultType: 'trend',
+                        resultId: tr.category,
+                        scopeFilter,
+                      });
+                      trackOutboundSourceClick({
+                        publisher: 'Google Trends',
+                        destinationUrl: tr.trendsExploreUrl,
+                        location: 'search_modal_trends',
+                      });
+                    }}
                     className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs hover:border-blue-500"
                   >
                     <span className="flex items-center gap-2 font-medium text-slate-900">
@@ -402,6 +436,19 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         href={tool.officialUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                          recordSearch(query);
+                          trackSearchResultClick({
+                            resultType: 'ai-tool',
+                            resultId: tool.id,
+                            scopeFilter,
+                          });
+                          trackOutboundSourceClick({
+                            publisher: tool.name,
+                            destinationUrl: tool.officialUrl,
+                            location: 'search_modal_ai_tools',
+                          });
+                        }}
                         className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 hover:border-blue-500"
                       >
                         <span>
@@ -426,6 +473,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         type="button"
                         onClick={() => {
                           recordSearch(query);
+                          trackSearchResultClick({
+                            resultType: 'utility',
+                            resultId: tool.id,
+                            scopeFilter,
+                          });
                           onNavigate({ view: 'tools', toolId: tool.id });
                           onClose();
                         }}

@@ -6,6 +6,7 @@ import { EditorialVisual } from './EditorialVisual';
 import { AdSlot } from './AdSlot';
 import { pickLang, useI18n } from '../i18n/index';
 import { getLocalizedCategories, getLocalizedCategory } from '../data/localizedContent';
+import { trackCategoryClick } from '../utils/thirdPartyScripts';
 
 interface CategoryPageProps {
   slug: CategorySlug;
@@ -61,7 +62,10 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
               <a
                 key={cat.slug}
                 href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
-                onClick={(e) => handleSpaNav(e, { view: 'category', slug: cat.slug }, true)}
+                onClick={(e) => {
+                  trackCategoryClick({ categorySlug: cat.slug, location: 'category_chips', lang });
+                  handleSpaNav(e, { view: 'category', slug: cat.slug }, true);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   cat.slug === category.slug
                     ? 'bg-blue-600 text-white'
@@ -166,7 +170,14 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({ slug, articles, onNa
                     <div key={rel.id} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
                       <a
                         href={routeToUrl({ view: 'category', slug: rel.category }, lang)}
-                        onClick={(e) => handleSpaNav(e, { view: 'category', slug: rel.category }, true)}
+                        onClick={(e) => {
+                          trackCategoryClick({
+                            categorySlug: rel.category,
+                            location: 'category_cross_desk',
+                            lang,
+                          });
+                          handleSpaNav(e, { view: 'category', slug: rel.category }, true);
+                        }}
                         className="text-xs font-semibold text-blue-700 hover:underline"
                       >
                         {rel.categoryName}

@@ -129,7 +129,6 @@ export const DeferredSection: React.FC<DeferredSectionProps> = ({
   return (
     <div
       ref={containerRef}
-      style={!shouldMount ? { contentVisibility: 'auto' } : undefined}
       onFocusCapture={() => {
         if (!shouldMount) setShouldMount(true);
       }}

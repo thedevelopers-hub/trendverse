@@ -4,6 +4,7 @@ import { FOUNDER_BRAND_IDENTITY } from '../data/brandIdentity';
 import { routeToUrl } from '../utils/routes';
 import { openConsentPreferences } from '../utils/consent';
 import { useI18n } from '../i18n/index';
+import { trackCategoryClick } from '../utils/thirdPartyScripts';
 import { getLocalizedCategories } from '../data/localizedContent';
 
 interface FooterProps {
@@ -75,7 +76,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                   <li key={cat.slug}>
                     <a
                       href={routeToUrl(route, lang)}
-                      onClick={(e) => handleNavClick(e, route)}
+                      onClick={(e) => {
+                        trackCategoryClick({ categorySlug: cat.slug, location: 'footer', lang });
+                        handleNavClick(e, route);
+                      }}
                       className="text-slate-400 hover:text-white transition-colors cursor-pointer text-left"
                     >
                       {cat.name}

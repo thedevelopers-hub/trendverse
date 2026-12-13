@@ -4,6 +4,7 @@ import { AppRoute, ToolId } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
 import { AdSlot } from './AdSlot';
 import { pickLang, useI18n } from '../i18n/index';
+import { trackToolUsage } from '../utils/thirdPartyScripts';
 
 interface ToolsHubProps {
   activeTool: ToolId;
@@ -244,6 +245,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
 
   const handleCategorySwitch = (nextCat: UnitCategory) => {
     setUnitCat(nextCat);
+    trackToolUsage({ toolName: 'unit-converter', action: `category_${nextCat}`, location: 'tools_hub' });
     if (nextCat === 'temperature') {
       setUnitFrom('c');
       setUnitTo('f');
@@ -290,6 +292,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
   // Case Conversions
   const transformCase = (mode: 'upper' | 'lower' | 'title' | 'sentence' | 'camel' | 'snake' | 'kebab') => {
     const text = caseInput;
+    trackToolUsage({ toolName: 'text-case-converter', action: `transform_${mode}`, location: 'tools_hub' });
     if (mode === 'upper') setCaseInput(text.toUpperCase());
     else if (mode === 'lower') setCaseInput(text.toLowerCase());
     else if (mode === 'title') {
@@ -535,6 +538,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
               onClick={(e) => {
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
+                trackToolUsage({ toolName: toolId, action: 'select_tab', location: 'tools_hub' });
                 onSelectTool(toolId);
               }}
               className={`rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer ${
@@ -559,7 +563,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setWordText('')}
+                    onClick={() => {
+                      trackToolUsage({ toolName: 'word-counter', action: 'clear', location: 'tools_hub' });
+                      setWordText('');
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -869,6 +876,7 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                     type="button"
                     onClick={async () => {
                       await navigator.clipboard.writeText(caseInput);
+                      trackToolUsage({ toolName: 'text-case-converter', action: 'copy_output', location: 'tools_hub' });
                       setCaseCopied(true);
                       window.setTimeout(() => setCaseCopied(false), 1800);
                     }}
@@ -922,7 +930,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setCharText('')}
+                    onClick={() => {
+                      trackToolUsage({ toolName: 'character-counter', action: 'clear', location: 'tools_hub' });
+                      setCharText('');
+                    }}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
                     <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />

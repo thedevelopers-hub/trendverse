@@ -19,7 +19,12 @@ import {
 } from '../../server/types';
 import { AppRoute, Article, EditorialDraft, ToolId } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
-import { trackCtaClick, trackFormSubmit } from '../utils/thirdPartyScripts';
+import {
+  trackCategoryClick,
+  trackCtaClick,
+  trackFormSubmit,
+  trackOutboundSourceClick,
+} from '../utils/thirdPartyScripts';
 import { formatPublicationTimestamp, formatRelativeTime } from '../utils/timeFormat';
 import { VisitorActivityState } from '../utils/visitorActivity';
 import { EditorialVisual } from './EditorialVisual';
@@ -374,7 +379,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                       {newsData?.status ? newsData.status.toUpperCase() : 'SYNC'}
                     </span>
                   </div>
-                  <div className="min-h-[244px]">
+                  <div className="min-h-[288px]">
                     {topLiveDispatches.length === 0 ? (
                       newsLoading ? (
                         <div className="divide-y divide-white/10" aria-label={t.common.loading}>
@@ -399,6 +404,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                             href={item.url}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              trackOutboundSourceClick({
+                                publisher: item.publisher,
+                                destinationUrl: item.url,
+                                location: 'home_live_wire',
+                              })
+                            }
                             className={`block py-2.5 first:pt-0 last:pb-0 group transition-colors ${
                               idx === 0 ? 'border-l-2 border-emerald-400/75 pl-2.5' : ''
                             }`}
@@ -454,7 +466,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         description={t.whatsNew.subtitle}
         actionLabel={pickLang(lang, 'Open Full Digest', 'पूर्ण संग्रह खोलें', 'संपूर्ण संग्रह उघडा')}
         actionRoute={{ view: 'whats-new' }}
-        minHeightClass="min-h-[420px]"
+        minHeightClass="min-h-[720px]"
         onNavigate={onNavigate}
       >
         <WhatsNewFeature
@@ -481,7 +493,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         actionLabel={pickLang(lang, 'Open Briefing Page', 'ब्रीफ़िंग पृष्ठ खोलें', 'सारांश पृष्ठ उघडा')}
         actionRoute={{ view: 'briefing' }}
         dark
-        minHeightClass="min-h-[420px]"
+        minHeightClass="min-h-[560px]"
         onNavigate={onNavigate}
       >
         <WorldIn60SecondsFeature
@@ -513,7 +525,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         description={t.trendBattle.subtitle}
         actionLabel={pickLang(lang, 'Open Trend Battle Page', 'ट्रेंड बैटल खोलें', 'ट्रेंड बॅटल उघडा')}
         actionRoute={{ view: 'trend-battle' }}
-        minHeightClass="min-h-[460px]"
+        minHeightClass="min-h-[520px]"
         onNavigate={onNavigate}
       >
         <TrendBattleFeature mode="section" useUtc={useUtc} onNavigate={onNavigate} />
@@ -528,7 +540,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         actionLabel={t.footer.liveNewsCenter}
         actionRoute={{ view: 'news-center' }}
         dark
-        minHeightClass="min-h-[460px]"
+        minHeightClass="min-h-[520px]"
         onNavigate={onNavigate}
       >
         <TrendsRadar
@@ -549,7 +561,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         description={t.newsCenter.subtitle}
         actionLabel={t.home.viewFullWire}
         actionRoute={{ view: 'news-center' }}
-        minHeightClass="min-h-[520px]"
+        minHeightClass="min-h-[680px]"
         onNavigate={onNavigate}
       >
         <NewsCenterSection
@@ -596,7 +608,7 @@ export const HomePage: React.FC<HomePageProps> = ({
             return (
               <div
                 key={desk.label}
-                className="rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between"
+                className="min-h-[290px] rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between"
               >
                 <div>
                   <h3 className="font-display text-lg font-semibold text-slate-900 border-b border-slate-100 pb-2.5 mb-3">
@@ -619,6 +631,13 @@ export const HomePage: React.FC<HomePageProps> = ({
                           href={story.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackOutboundSourceClick({
+                              publisher: story.publisher,
+                              destinationUrl: story.url,
+                              location: 'home_newsroom_desks',
+                            })
+                          }
                           className="group block py-2.5 first:pt-0 last:pb-0"
                         >
                           <div className="flex items-center justify-between text-[11px] text-slate-600 mb-1">
@@ -648,7 +667,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         description={t.aiCenter.subtitle}
         actionLabel={t.footer.aiCenter}
         actionRoute={{ view: 'ai-center' }}
-        minHeightClass="min-h-[440px]"
+        minHeightClass="min-h-[560px]"
         onNavigate={onNavigate}
       >
         <AIIntelligenceCenter
@@ -667,7 +686,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         description={t.newsCenter.mapSubtitle}
         actionLabel={t.footer.liveNewsCenter}
         actionRoute={{ view: 'news-center' }}
-        minHeightClass="min-h-[440px]"
+        minHeightClass="min-h-[560px]"
         onNavigate={onNavigate}
       >
         <GlobalNewsMap items={newsData?.items ?? []} useUtc={useUtc} />
@@ -686,7 +705,14 @@ export const HomePage: React.FC<HomePageProps> = ({
                 <a
                   key={cat.slug}
                   href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
-                  onClick={(e) => handleSpaNav(e, { view: 'category', slug: cat.slug })}
+                  onClick={(e) => {
+                    trackCategoryClick({
+                      categorySlug: cat.slug,
+                      location: 'home_editorial_desks',
+                      lang,
+                    });
+                    handleSpaNav(e, { view: 'category', slug: cat.slug });
+                  }}
                   className="group block rounded-xl border border-slate-200 bg-white p-5 text-left hover:border-blue-500 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center justify-between">
@@ -766,7 +792,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         actionLabel={t.careers.highlightOpenBtn}
         actionRoute={{ view: 'careers', tab: 'overview' }}
         dark
-        minHeightClass="min-h-[360px]"
+        minHeightClass="min-h-[420px]"
         onNavigate={onNavigate}
       >
         <CareersHomeHighlight onNavigate={onNavigate} />

@@ -23,7 +23,7 @@ import { AppRoute, CareerToolId } from '../../types/editorial';
 import { requestCareerAiAssist } from '../../services/careersApi';
 import { ApplicationTrackerEntry } from '../../utils/careerPreferences';
 import { routeToUrl } from '../../utils/routes';
-import { trackFormSubmit } from '../../utils/thirdPartyScripts';
+import { trackFormSubmit, trackOutboundSourceClick, trackToolUsage } from '../../utils/thirdPartyScripts';
 import { LanguageCode, pickLang, useI18n } from '../../i18n/index';
 
 interface CareerToolsSuiteProps {
@@ -213,6 +213,11 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
   const copyText = async (id: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
+      trackToolUsage({
+        toolName: id === 'resume' ? 'resume-builder' : 'cover-letter',
+        action: 'copy_output',
+        location: 'careers_tools',
+      });
       setCopiedId(id);
       setTimeout(() => setCopiedId(null), 1800);
     } catch {
@@ -263,6 +268,11 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
   ) => {
     setAiLoading(true);
     setAiResponse(null);
+    trackToolUsage({
+      toolName: mode,
+      action: 'optional_ai_assist',
+      location: 'careers_tools',
+    });
     try {
       const res = await requestCareerAiAssist({
         mode,
@@ -358,6 +368,11 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
               key={tItem.id}
               type="button"
               onClick={() => {
+                trackToolUsage({
+                  toolName: tItem.id,
+                  action: 'select_tab',
+                  location: 'careers_tools',
+                });
                 onSelectTool(tItem.id);
                 setAiResponse(null);
               }}
@@ -482,7 +497,14 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    trackToolUsage({
+                      toolName: 'resume-builder',
+                      action: 'print_pdf',
+                      location: 'careers_tools',
+                    });
+                    window.print();
+                  }}
                   className="inline-flex items-center gap-1 rounded-lg bg-[#0b1324] px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" />
@@ -709,9 +731,14 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
             </p>
             <button
               type="button"
-              onClick={() =>
-                setQuestionIdx((i) => (i + 1) % INTERVIEW_BANK[interviewTrack].length)
-              }
+              onClick={() => {
+                trackToolUsage({
+                  toolName: 'interview-practice',
+                  action: 'next_prompt',
+                  location: 'careers_tools',
+                });
+                setQuestionIdx((i) => (i + 1) % INTERVIEW_BANK[interviewTrack].length);
+              }}
               className="mt-2 text-xs font-semibold text-blue-700 underline cursor-pointer"
             >
               Next prompt →
@@ -1021,6 +1048,13 @@ export const CareerToolsSuite: React.FC<CareerToolsSuiteProps> = ({
                 href={r.url}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  trackOutboundSourceClick({
+                    publisher: r.title,
+                    destinationUrl: r.url,
+                    location: 'career_paths_resources',
+                  })
+                }
                 className="font-semibold text-blue-700 underline hover:text-blue-900"
               >
                 {r.title} ↗

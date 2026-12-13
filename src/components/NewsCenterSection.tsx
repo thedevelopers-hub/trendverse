@@ -5,6 +5,7 @@ import { pickLang, useI18n } from '../i18n/index';
 import { LanguageCode } from '../i18n/types';
 import { syncLiveNewsSchema } from '../utils/seo';
 import { formatPublicationTimestamp, formatRelativeTime } from '../utils/timeFormat';
+import { trackOutboundSourceClick } from '../utils/thirdPartyScripts';
 
 interface NewsCenterSectionProps {
   data: LiveNewsResponse | null;
@@ -312,6 +313,13 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackOutboundSourceClick({
+                          publisher: item.publisher,
+                          destinationUrl: item.url,
+                          location: mode === 'page' ? 'news_center_page' : 'news_center_section',
+                        })
+                      }
                       className="block aspect-[16/9] w-full overflow-hidden bg-slate-100"
                     >
                       <img
@@ -343,7 +351,18 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                     </div>
 
                     <h3 className="font-display text-lg font-semibold leading-snug text-slate-900 group-hover:text-blue-600 transition-colors">
-                      <a href={item.url} target="_blank" rel="noopener noreferrer">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() =>
+                          trackOutboundSourceClick({
+                            publisher: item.publisher,
+                            destinationUrl: item.url,
+                            location: mode === 'page' ? 'news_center_page' : 'news_center_section',
+                          })
+                        }
+                      >
                         {item.title}
                       </a>
                     </h3>
@@ -367,6 +386,13 @@ export const NewsCenterSection: React.FC<NewsCenterSectionProps> = ({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackOutboundSourceClick({
+                        publisher: item.publisher,
+                        destinationUrl: item.url,
+                        location: mode === 'page' ? 'news_center_page' : 'news_center_section',
+                      })
+                    }
                     aria-label={`${t.common.readStory}: ${item.title} (${item.publisher})`}
                     className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700 shrink-0"
                   >

@@ -305,6 +305,11 @@ function computeArticleWordCount(article: Article): number {
   }
   for (const sec of article.sections) {
     chunks.push(sec.heading, ...sec.paragraphs);
+    if (sec.subsections) {
+      for (const sub of sec.subsections) {
+        chunks.push(sub.heading, ...sub.paragraphs);
+      }
+    }
     if (sec.pullQuote) chunks.push(sec.pullQuote);
   }
   return chunks.join(' ').trim().split(/\s+/).filter(Boolean).length;
@@ -515,6 +520,12 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
       <section>
         <h2>${escapeHtml(sec.heading)}</h2>
         ${sec.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+        ${(sec.subsections ?? [])
+          .map(
+            (sub) =>
+              `<h3>${escapeHtml(sub.heading)}</h3>${sub.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}`
+          )
+          .join('')}
         ${sec.pullQuote ? `<blockquote>${escapeHtml(sec.pullQuote)}</blockquote>` : ''}
       </section>`
     )

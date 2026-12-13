@@ -107,6 +107,11 @@ function computeArticleWordCount(article: Article): number {
   }
   for (const sec of article.sections) {
     chunks.push(sec.heading, ...sec.paragraphs);
+    if (sec.subsections) {
+      for (const sub of sec.subsections) {
+        chunks.push(sub.heading, ...sub.paragraphs);
+      }
+    }
     if (sec.pullQuote) chunks.push(sec.pullQuote);
   }
   const tokens = chunks.join(' ').trim().split(/\s+/).filter(Boolean);

@@ -39,13 +39,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'Vicky',
     authorRole: 'Founder, Developer & Managing Editor',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Added structured context summary, KV-cache explanation, and clarified distinction between hardware serving bottlenecks and client web latency.',
+      'Updated December 13, 2026: Expanded prefill vs. decode scaling mechanics, continuous batching, regional data-residency routing across international markets, and OECD AI Principles attribution.',
     publishedAt: '2026-10-14',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 7,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 9,
     featured: true,
     trending: true,
     discoverGroup: 'editors-pick',
@@ -55,20 +55,35 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'network',
     editorialContext: {
       whatHappened:
-        'As foundation models shifted from offline research labs into everyday consumer search, coding, and publishing workflows, serving inference reliably across continents became an engineering priority.',
+        'As foundation models shifted from offline research labs into everyday consumer search, software engineering, and digital publishing workflows across North America, Europe, and Asia-Pacific, serving inference reliably at scale became a core infrastructure discipline.',
       whyItMatters:
-        'Inference latency and compute cost determine whether AI tools remain accessible on free tiers or become restricted behind expensive enterprise paywalls.',
+        'Inference latency and memory efficiency determine whether practical AI capabilities stay fast and affordable on free educational tiers or remain constrained by high compute costs.',
       whatReadersShouldUnderstand:
-        'Generating responses token by token depends primarily on memory bandwidth rather than peak arithmetic FLOPS, making quantization and regional caching essential.',
+        'Generating text token by token depends primarily on memory bandwidth rather than peak arithmetic FLOPS, making quantization, continuous batching, and regional edge routing essential.',
     },
     sections: [
       {
         id: 'memory-bandwidth-bottleneck',
         heading: 'Why Memory Bandwidth Governs Token Generation',
         paragraphs: [
-          'Unlike traditional web applications that spend most compute cycles waiting on relational database queries or lightweight stateless calculations, autoregressive language model inference operates in two distinct phases: prefill (processing the input prompt in parallel) and decode (generating output tokens sequentially, one step at a time).',
-          'During the decode phase, each new token requires streaming billions of model weights and attention key-value (KV) cache tensors from high-bandwidth memory (HBM) into compute cores. Consequently, hardware architects evaluate inference clusters not solely by peak floating-point operations per second (FLOPS), but by memory bandwidth—bytes transferred per second between HBM stacks and tensor units.',
-          'When concurrent user traffic rises, batching requests together amortizes weight reads across multiple prompts, turning an otherwise memory-bound workload into a better-utilized compute pipeline.',
+          'Unlike traditional web applications that spend most request time waiting on relational database queries or lightweight template rendering, autoregressive language model inference operates in two sharply different compute phases: prefill and decode.',
+          'Hardware architects therefore evaluate serving clusters not solely by peak floating-point operations per second (FLOPS), but by memory bandwidth—how many gigabytes or terabytes per second can stream between high-bandwidth memory (HBM) stacks and tensor processing cores.',
+        ],
+        subsections: [
+          {
+            heading: 'Prefill Parallelism vs. Sequential Autoregressive Decoding',
+            paragraphs: [
+              'During prefill, the serving engine ingests the user’s entire prompt in parallel, multiplying large token matrices in a compute-bound pass that makes efficient use of tensor cores. During decode, however, the model emits one output token at a time sequentially because each new token depends on every previous token.',
+              'For every single decoded token, accelerators must stream billions of model weights alongside the growing attention key-value (KV) cache from HBM into on-chip registers. As conversation history or document context lengthens, that KV cache consumes substantial memory capacity and further tightens the bandwidth bottleneck.',
+            ],
+          },
+          {
+            heading: 'Why Continuous Batching Raises Hardware Utilization',
+            paragraphs: [
+              'When multiple readers submit queries concurrently, static batching waits for the longest response in a group to finish before starting new requests, leaving compute cores partially idle. Continuous (iteration-level) batching inserts new incoming requests at every token generation step as soon as another request completes.',
+              'Grouping active prompts lets the accelerator read shared model weights once per step across dozens of independent queries, shifting the workload away from pure memory starvation toward balanced throughput.',
+            ],
+          },
         ],
         pullQuote: 'In autoregressive decoding, moving weights and KV-cache states from memory to compute units dictates response latency more often than raw arithmetic capacity.',
       },
@@ -76,17 +91,43 @@ export const EVERGREEN_ARTICLES: Article[] = [
         id: 'quantization-and-precision',
         heading: 'Precision Trade-offs and Numeric Quantization',
         paragraphs: [
-          'Training large neural networks typically uses 16-bit formats such as Brain Floating Point (BF16) to preserve gradient stability during optimization. Once weights are frozen for production serving, engineers frequently apply quantization to store and compute parameters in 8-bit integers (INT8), 8-bit floating point (FP8), or 4-bit formats.',
-          'Cutting numeric bit-width shrinks the total memory footprint per model instance and reduces the bytes transferred per generated token. That allows larger models to fit onto fewer accelerators while reducing energy demand per query.',
-          'To guard against accuracy degradation—especially across non-English scripts, code generation, and mathematical reasoning—teams evaluate quantized checkpoints against governance benchmarks such as the risk evaluation practices outlined in the NIST AI Risk Management Framework.',
+          'Training large neural networks typically relies on 16-bit formats such as Brain Floating Point (BF16) to preserve small gradient updates across billions of optimization steps. Once training completes and weights are frozen for production serving, teams frequently apply numeric quantization to represent parameters in 8-bit integers (INT8), 8-bit floating point (FP8), or 4-bit formats.',
+          'Reducing numeric bit-width cuts memory capacity per model replica roughly in half or quarter and lowers the volume of bytes transferred per decoded token, enabling larger models to fit onto fewer accelerators while cutting energy consumption per query.',
+        ],
+        subsections: [
+          {
+            heading: 'Post-Training Calibration and Activation Outliers',
+            paragraphs: [
+              'Naive rounding of neural weights can distort rare activation channels that carry disproportionate signal during matrix multiplication. Modern post-training quantization pipelines inspect a small calibration sample to preserve high-magnitude outlier channels at higher precision while compressing standard weights—and increasingly compress KV-cache tensors as well.',
+            ],
+          },
+          {
+            heading: 'Safeguarding Multilingual Accuracy and Reasoning Benchmarks',
+            paragraphs: [
+              'Because quantization affects non-Latin token distributions, structured JSON outputs, and multi-step arithmetic differently than plain English prose, engineering teams test quantized checkpoints across international languages (including Devanagari scripts such as Hindi and Marathi), coding syntax, and reasoning suites before rollout, aligning validation with governance practices outlined in the NIST AI Risk Management Framework and OECD AI Principles.',
+            ],
+          },
         ],
       },
       {
         id: 'global-routing-and-latency',
         heading: 'Regional Routing, Edge Caching, and Client Performance',
         paragraphs: [
-          'Serving international readers introduces physical speed-of-light propagation limits across submarine fiber cables alongside regional data-residency expectations. Edge networks terminate TLS handshakes close to the reader and forward inference API calls to nearby regional compute clusters.',
-          'At the application layer, lightweight frontend delivery matters just as much as server acceleration. Keeping client JavaScript bundles small, using semantic HTML, and caching shared server responses prevents multi-second stalls on mobile networks in emerging connectivity corridors—principles documented in Chrome Engineering Core Web Vitals guidance.',
+          'Delivering responsive AI tools across international corridors—from the United States, Canada, and the United Kingdom to Australia and India—exposes physical speed-of-light limits across submarine fiber cables alongside varied regional data-protection expectations.',
+        ],
+        subsections: [
+          {
+            heading: 'Regional Compute Placement and Data Governance Boundaries',
+            paragraphs: [
+              'Content delivery and edge proxy networks terminate TLS connections near the reader before routing API calls to regional inference clusters in North America, Europe, or Asia-Pacific. Keeping inference traffic within designated regional hubs trims hundreds of milliseconds of round-trip network jitter while supporting organizational compliance with local privacy regimes across jurisdictions such as UK data protection rules, Canada’s PIPEDA, Australia’s Privacy Act, and India’s Digital Personal Data Protection framework.',
+            ],
+          },
+          {
+            heading: 'Streaming First-Token Latency and Lightweight Frontend Delivery',
+            paragraphs: [
+              'Streaming partial outputs over Server-Sent Events improves perceived responsiveness because readers see initial words within fractions of a second rather than waiting for an entire multi-paragraph reply to finish generating. Pairing streaming APIs with small JavaScript bundles, semantic HTML, and strict layout stability ensures budget mobile devices on commuter networks experience the full speed gains documented in Chrome Engineering Core Web Vitals guidance.',
+            ],
+          },
         ],
       },
     ],
@@ -95,6 +136,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         label: 'NIST Artificial Intelligence Risk Management Framework (AI RMF 1.0)',
         publisher: 'National Institute of Standards and Technology',
         url: 'https://www.nist.gov/itl/ai-risk-management-framework',
+      },
+      {
+        label: 'OECD Principles on Artificial Intelligence',
+        publisher: 'Organisation for Economic Co-operation and Development (OECD)',
+        url: 'https://www.oecd.org/en/topics/ai-principles.html',
       },
       {
         label: 'Core Web Vitals & Network Latency Performance Documentation',
@@ -111,17 +157,17 @@ export const EVERGREEN_ARTICLES: Article[] = [
       {
         question: 'What does INT8 or FP8 quantization accomplish?',
         answer:
-          'Quantization lowers the bit-width used to store model weights, shrinking memory footprint and reducing bytes transferred per token so models serve faster with lower energy demand.',
+          'Quantization lowers the bit-width used to store model weights and often KV-cache states, shrinking memory footprint and reducing bytes transferred per token so models serve faster with lower energy demand.',
       },
       {
         question: 'What is the difference between prefill and decode phases in LLM serving?',
         answer:
-          'Prefill processes the user input prompt in parallel, while decode generates output tokens one step at a time sequentially using the attention KV-cache.',
+          'Prefill processes the user input prompt in parallel and is compute-bound, whereas decode generates output tokens sequentially one at a time using the attention KV-cache.',
       },
       {
-        question: 'How does request batching improve inference efficiency?',
+        question: 'How does continuous batching improve inference efficiency?',
         answer:
-          'Batching groups concurrent user prompts together so accelerators read shared model weights once across multiple queries instead of reloading them separately.',
+          'Iteration-level continuous batching inserts new user requests into active GPU batches as soon as finished sequences exit, letting accelerators share weight reads across multiple queries without waiting for the longest reply.',
       },
     ],
   },
@@ -157,13 +203,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'TRENDVERSE Editorial Desk',
     authorRole: 'Global Affairs & Infrastructure Unit',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Expanded analysis of Red Sea / Panama chokepoint detours and added reader context summary.',
+      'Updated December 13, 2026: Added round-trip fleet-capacity arithmetic, intermodal port-rail integration, WTO Trade Facilitation Agreement single-window context, and expanded customs details.',
     publishedAt: '2026-10-22',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 6,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 8,
     trending: true,
     discoverGroup: 'most-read',
     schemaType: 'Article',
@@ -172,35 +218,70 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'meridian',
     editorialContext: {
       whatHappened:
-        'Recurring climate droughts at inland canals and security disruptions along major sea lanes have forced ocean carriers to lengthen voyages around continental capes.',
+        'Recurring climate droughts at inland freshwater locks and security disruptions along strategic sea lanes have forced container lines and bulk carriers to divert voyages around continental capes.',
       whyItMatters:
-        'Longer sailing routes absorb global vessel capacity, elevate marine insurance costs, and ripple through food, energy, and electronics prices worldwide.',
+        'Longer sailing distances absorb active vessel capacity, raise marine insurance and fuel outlays, and ripple through manufacturing inputs, agricultural exports, and consumer retail shelves across continents.',
       whatReadersShouldUnderstand:
-        'Global supply chains depend on narrow geographic bottlenecks alongside digital customs coordination—not physical ships alone.',
+        'Global supply chains rely simultaneously on narrow geographic bottlenecks, standardized intermodal freight, and automated digital customs coordination.',
     },
     sections: [
       {
         id: 'scale-of-maritime-freight',
         heading: 'The Backbone of Cross-Border Commerce',
         paragraphs: [
-          'According to the United Nations Conference on Trade and Development (UNCTAD), maritime transport carries more than 80 percent of global merchandise trade by volume. Standardized 20-foot and 40-foot ISO containers allow manufactured components, grains, and medical supplies to transfer smoothly from ocean vessels onto rail flatcars and highway chassis without repacking.',
-          'Because intercontinental freight follows fuel-efficient great-circle sea routes, traffic funnels through narrow chokepoints—most notably the Suez Canal and Bab el-Mandeb Strait, the Panama Canal, the Strait of Hormuz, and the Strait of Malacca.',
+          'According to the United Nations Conference on Trade and Development (UNCTAD), maritime transport carries more than 80 percent of global merchandise trade by volume. Compared with air freight—reserved primarily for urgent pharmaceuticals, high-value electronics, and perishables—ocean vessels move heavy raw materials and finished goods at a fraction of the energy per ton-kilometer.',
+          'Because intercontinental ships follow fuel-efficient great-circle maritime corridors, global container traffic concentrates through narrow chokepoints—principally the Suez Canal and Bab el-Mandeb Strait, the Panama Canal, the Strait of Hormuz, and the Strait of Malacca.',
+        ],
+        subsections: [
+          {
+            heading: 'Standardized Containerization and Intermodal Inland Connections',
+            paragraphs: [
+              'Twenty-foot equivalent unit (TEU) and forty-foot ISO steel containers allow factory pallets to lock directly onto cellular container ships, gantry cranes, double-stack freight trains across North America, coastal feeder networks in Europe and the United Kingdom, gateway ports in Australia, and dedicated freight rail corridors serving India’s industrial hubs without unpacking intermediate cartons.',
+            ],
+          },
+          {
+            heading: 'Geographic Chokepoints Serving Distinct Commodity Trade',
+            paragraphs: [
+              'Each strategic passage serves a distinct corridor. The Suez Canal connects Asian manufacturing exporters with European and North Atlantic markets; the Panama Canal links Atlantic and Pacific basins through elevation-controlled freshwater lakes; the Strait of Hormuz carries critical crude oil and liquefied natural gas exports; and the Strait of Malacca connects Indian Ocean shipping lanes with East Asia and Australia.',
+            ],
+          },
         ],
       },
       {
         id: 'chokepoint-rerouting-effects',
-        heading: 'How Detours Multiply Vessel Demand',
+        heading: 'How Detours Multiply Vessel Demand and Tighten Capacity',
         paragraphs: [
-          'When vessels must divert around the Cape of Good Hope instead of transiting the Suez Canal, or face draft restrictions during low-water seasons at the Panama Canal, voyages expand by days or weeks. Even if fuel prices remain stable, a longer round-trip ties up each container ship for more calendar days per year, shrinking effective global fleet supply.',
-          'Manufacturers relying on tight just-in-time inventory buffers feel these schedule shifts quickly through delayed component arrivals and higher spot container freight rates.',
+          'When ocean carriers bypass the Suez Canal to sail around Africa’s Cape of Good Hope—or encounter vessel draft limits during low-rainfall seasons at the Panama Canal—individual voyages expand by many days or weeks.',
+          'Pure scheduling arithmetic illustrates why detours tighten supply immediately: suppose a container loop normally finishes a complete round-trip in 70 days, completing roughly 5.2 loops per calendar year. If a cape diversion stretches the same loop by 20 days to 90 days, the ship finishes only about 4.05 loops annually—delivering roughly 22 percent fewer round-trips per vessel even without changing cruising speed.',
+        ],
+        subsections: [
+          {
+            heading: 'Inventory Buffers, Blank Sailings, and Insurance Risk',
+            paragraphs: [
+              'Manufacturers operating ultra-lean just-in-time assembly lines feel multi-week schedule extensions rapidly through delayed sub-components, elevated war-risk hull premiums, and port bunching when ships arrive out of slot order. Maintaining modest regional safety inventory reduces exposure to single-corridor shocks.',
+            ],
+          },
         ],
       },
       {
         id: 'digital-customs-and-port-calls',
         heading: 'Electronic Manifests and Port Call Optimization',
         paragraphs: [
-          'Historically, ships often waited at anchor outside congested terminals because berth schedules and paper customs clearances were processed asynchronously. Under the International Maritime Organization (IMO) Facilitation Convention, maritime single-window systems standardize electronic cargo manifests and port clearance ahead of arrival.',
-          'When port community systems synchronize berth telemetry with vessel routing, captains can adjust cruising speed days in advance—known as just-in-time arrival—cutting anchor fuel burn and smoothing truck queues at inland terminal gates.',
+          'Physical shipping delays do not happen solely at sea; congestion outside major container terminals often stems from asynchronous paper clearances and uncoordinated berth scheduling.',
+        ],
+        subsections: [
+          {
+            heading: 'Maritime Single-Window Systems and Pre-Arrival Customs',
+            paragraphs: [
+              'Under the International Maritime Organization (IMO) Facilitation Convention and principles in the World Trade Organization (WTO) Trade Facilitation Agreement, national authorities increasingly mandate electronic maritime single-window portals. Rather than filing separate paper manifests with port security, health, and customs agencies, carriers submit standardized digital declarations once ahead of landfall.',
+            ],
+          },
+          {
+            heading: 'Just-in-Time Vessel Arrival and Lower Anchor Emissions',
+            paragraphs: [
+              'When port community systems share live crane productivity and berth availability telemetry back to ships days out at sea, captains replace "hurry-up-and-wait" steaming with just-in-time arrival—slowing slightly in mid-ocean to match open berth windows, saving marine bunker fuel while smoothing drayage truck queues at inland terminal gates.',
+            ],
+          },
         ],
         pullQuote: 'Digitizing customs manifests and berth allocation cuts idle vessel wait times without pouring a single ton of new concrete.',
       },
@@ -216,6 +297,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         publisher: 'International Maritime Organization (IMO)',
         url: 'https://www.imo.org/en/OurWork/Facilitation/Pages/Default.aspx',
       },
+      {
+        label: 'Trade Facilitation Agreement & Electronic Pre-Arrival Customs',
+        publisher: 'World Trade Organization (WTO)',
+        url: 'https://www.wto.org/english/tratop_e/tradfa_e/tradfa_e.htm',
+      },
     ],
     faqs: [
       {
@@ -226,7 +312,7 @@ export const EVERGREEN_ARTICLES: Article[] = [
       {
         question: 'How do digital single-window systems help port efficiency?',
         answer:
-          'Electronic cargo manifests under the IMO Facilitation Convention synchronize customs clearance and berth schedules ahead of arrival so ships adjust cruising speed and burn less fuel waiting at anchor.',
+          'Electronic cargo manifests under the IMO Facilitation Convention and WTO Trade Facilitation principles synchronize customs clearance and berth schedules ahead of arrival so ships adjust cruising speed and burn less fuel waiting at anchor.',
       },
       {
         question: 'Which geographic chokepoints carry the highest container traffic?',
@@ -236,7 +322,7 @@ export const EVERGREEN_ARTICLES: Article[] = [
       {
         question: 'Why do maritime detours tighten global ship availability?',
         answer:
-          'Rerouting around continental capes adds days or weeks per voyage, reducing how many round-trips each vessel completes per year and shrinking effective fleet capacity.',
+          'Rerouting around continental capes lengthens a 70-day loop to around 90 days, cutting the number of annual round-trips each physical vessel can complete and shrinking effective fleet capacity.',
       },
     ],
   },
@@ -272,13 +358,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'TRENDVERSE Editorial Desk',
     authorRole: 'Economics & Markets Literacy Unit',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Added worked expenditure-weight example, shelter lag explanation, and structured editorial context.',
+      'Updated December 13, 2026: Added international index comparison (US BLS/BEA, UK ONS CPIH, Statistics Canada, ABS/RBA, India RBI CPI-C), trimmed-mean vs. exclusion explanation, and cross-household basket arithmetic.',
     publishedAt: '2026-10-29',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 7,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 9,
     trending: true,
     discoverGroup: 'popular',
     schemaType: 'Article',
@@ -287,35 +373,76 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'ledger',
     editorialContext: {
       whatHappened:
-        'Monthly inflation releases frequently show headline inflation cooling faster or slower than core inflation, creating confusion for households tracking grocery and rent budgets.',
+        'Monthly inflation releases frequently show headline inflation cooling at a different pace than core inflation, creating confusion for households budgeting across rent, groceries, utilities, and travel.',
       whyItMatters:
-        'Central bank interest rate decisions—affecting mortgages, business loans, and savings yields—rely heavily on core inflation trends rather than single-month fuel swings.',
+        'Central bank interest rate decisions—which influence mortgage borrowing costs, small-business credit, and savings deposit yields—focus heavily on underlying core inflation rather than temporary commodity spikes.',
       whatReadersShouldUnderstand:
-        'Personal inflation depends on your own spending mix, whereas national indices reflect average economy-wide expenditure weights.',
+        'Personal inflation mirrors your own monthly spending mix, whereas official national indices capture an average expenditure basket calibrated from household surveys.',
     },
     sections: [
       {
         id: 'headline-versus-core',
         heading: 'Headline Inflation Versus Core Measures',
         paragraphs: [
-          'When national statistical offices publish monthly inflation reports, markets monitor two complementary figures: headline inflation and core inflation. Headline inflation tracks the complete basket of goods and services bought by urban households, including groceries, motor fuel, utilities, rent, healthcare, and education.',
-          'Core inflation removes volatile food and energy items. Central banks inspect core measures closely because monetary policy tools—such as overnight benchmark interest rates—operate with multi-quarter lags and cannot directly expand short-term agricultural harvests or global crude oil output.',
+          'When national statistical offices release monthly inflation reports, economists and bond markets inspect two companion numbers: headline inflation and core inflation. Headline inflation tracks the full basket of consumer goods and services purchased by households, encompassing groceries, motor fuel, electricity, housing rent, healthcare, transit, and education.',
+          'Core inflation strips out volatile food and energy components (or trims extreme single-category outliers) so monetary policymakers can observe persistent domestic price trends, particularly in wages and services. Central banks emphasize core trends because overnight policy interest rates operate with multi-quarter lags and cannot directly expand short-term harvests or global crude oil supply.',
+        ],
+        subsections: [
+          {
+            heading: 'Exclusion Indices vs. Trimmed-Mean Filters',
+            paragraphs: [
+              'Traditional core CPI simply excludes all food and energy items regardless of whether their price moves were temporary or persistent. Many central banks now inspect statistical trimmed-mean and weighted-median indices alongside exclusion core: these measures sort every category’s monthly price change from lowest to highest and discard the extreme upper and lower tails, catching unusual spikes in used vehicles, airfare, or insurance as well as energy.',
+            ],
+          },
+          {
+            heading: 'How Statistical Agencies Measure Inflation Across Major Economies',
+            paragraphs: [
+              'Each country tailors its flagship series to domestic spending patterns. In the United States, the Bureau of Labor Statistics (BLS) publishes the Consumer Price Index (CPI), while the Federal Reserve tracks the Bureau of Economic Analysis Personal Consumption Expenditures (PCE) index. The UK Office for National Statistics highlights CPIH—incorporating owner-occupiers’ housing costs—while Statistics Canada and the Australian Bureau of Statistics release quarterly and monthly CPI indicators alongside the Reserve Bank of Australia’s trimmed-mean series. In India, the Ministry of Statistics compiles the All-India CPI (Combined) covering both rural and urban households for the Reserve Bank of India’s inflation-targeting framework.',
+            ],
+          },
         ],
       },
       {
         id: 'basket-weights-around-the-world',
-        heading: 'Why Basket Weights Differ Across Economies',
+        heading: 'Why Basket Weights Differ Across Economies and Households',
         paragraphs: [
-          'A price index reflects expenditure weights compiled from household consumption surveys. As documented in the IMF Consumer Price Index Manual, advanced economies typically assign larger index weights to housing shelter, healthcare, and personal services—often exceeding half of total index weight. In many emerging economies, food and staple commodities represent a significantly larger share of household budgets.',
-          'To see why weights matter, consider a simplified household basket where shelter represents 40 percent of spending and groceries 20 percent. If rents rise 6 percent in a year while grocery prices remain flat (0 percent), the weighted contribution from those two categories alone is (0.40 × 6%) + (0.20 × 0%) = 2.4 percentage points—even if energy prices fall simultaneously.',
+          'A price index reflects expenditure weights compiled from multi-year household budget surveys. As documented in the IMF Consumer Price Index Manual and OECD CPI methodology guides, high-income economies typically assign larger shares to shelter, healthcare, and personal services—often accounting for half or more of total index weight—whereas emerging economies allocate substantially higher shares to food and basic staples.',
+        ],
+        subsections: [
+          {
+            heading: 'Worked Comparison: How Two Household Baskets Experience Identical Price Changes',
+            paragraphs: [
+              'Suppose rents rise 6 percent in one year while grocery prices rise 10 percent and all other items remain flat (0 percent). Consider Household A, an urban renter budget spending 45 percent on housing and 15 percent on groceries: its weighted inflation contribution from these two items is (0.45 × 6%) + (0.15 × 10%) = 2.7% + 1.5% = 4.2 percentage points.',
+              'Now consider Household B, an extended household owning its home outright without rent exposure, spending 10 percent on maintenance/shelter and 40 percent on groceries under the exact same market prices: its weighted contribution is (0.10 × 6%) + (0.40 × 10%) = 0.6% + 4.0% = 4.6 percentage points—and much sharper pressure at weekly food markets. Identical national prices therefore feel very different across income brackets and regions.',
+            ],
+          },
+          {
+            heading: 'Updating Weights for Modern Services and Subscriptions',
+            paragraphs: [
+              'Statistical agencies regularly revise item weights so indices do not remain anchored to outdated spending habits—accounting for cloud software subscriptions, mobile broadband plans, streaming services, and changing commuting patterns as household budgets evolve.',
+            ],
+          },
         ],
       },
       {
         id: 'shelter-lags-and-substitution',
-        heading: 'Lease Renewal Lags and Consumer Substitution',
+        heading: 'Lease Renewal Lags, Housing Methods, and Substitution',
         paragraphs: [
-          'Housing costs enter official price indices gradually because most tenants sign 12-month leases rather than resetting rent daily. As a result, official shelter inflation can remain elevated months after new market asking rents flatten.',
-          'Similarly, fixed-basket Laspeyres-style indices (common in headline CPI) assume households buy fixed quantities even when prices jump, whereas Personal Consumption Expenditures (PCE) indices update weights dynamically to reflect consumers substituting chicken for beef or store brands for premium labels.',
+          'Shelter often dominates headline and core debates because residential leases typically lock rent in for 12 months rather than repricing every week like gasoline. Official CPI shelter components therefore respond slowly when new market asking rents accelerate or cool down.',
+        ],
+        subsections: [
+          {
+            heading: 'Owners’ Equivalent Rent vs. Payment Approaches',
+            paragraphs: [
+              'Countries treat owner-occupied housing differently. Rental-equivalence systems (such as US CPI and UK CPIH) estimate what homeowners would pay to rent an equivalent dwelling, separating investment asset prices from monthly shelter consumption, whereas acquisition-based approaches track net purchases of new dwellings excluding land.',
+            ],
+          },
+          {
+            heading: 'Evaluating Real Pay Raises Against Local Price Trends',
+            paragraphs: [
+              'Fixed-basket Laspeyres indices hold quantities steady between re-weighting cycles, whereas dynamic chained indices (like PCE) adjust as shoppers substitute chicken for beef or store brands for premium items. Comparing an annual salary offer or raise against local CPI helps professionals verify whether nominal pay actually expands household purchasing power.',
+            ],
+          },
         ],
         pullQuote: 'No single inflation number describes every household equally; your personal inflation rate mirrors the weights of what you actually buy.',
       },
@@ -331,12 +458,17 @@ export const EVERGREEN_ARTICLES: Article[] = [
         publisher: 'Organisation for Economic Co-operation and Development (OECD)',
         url: 'https://www.oecd.org/en/data/indicators/inflation-cpi.html',
       },
+      {
+        label: 'Consumer Price Index (CPI) Concepts & Technical Notes',
+        publisher: 'U.S. Bureau of Labor Statistics (BLS)',
+        url: 'https://www.bls.gov/cpi/',
+      },
     ],
     faqs: [
       {
         question: 'Why do central banks monitor core inflation alongside headline CPI?',
         answer:
-          'Core inflation excludes volatile food and energy items, helping central banks gauge persistent price trends because interest-rate adjustments act over multi-quarter lags and cannot directly alter weather or crude oil supply.',
+          'Core inflation excludes or trims volatile food and energy shocks, helping central banks gauge persistent price trends because interest-rate adjustments act over multi-quarter lags and cannot directly alter weather or crude oil supply.',
       },
       {
         question: 'Why does personal inflation differ from national CPI?',
@@ -346,7 +478,7 @@ export const EVERGREEN_ARTICLES: Article[] = [
       {
         question: 'What is the difference between fixed-basket CPI and PCE inflation?',
         answer:
-          'Fixed-basket CPI holds item quantities constant over review cycles, whereas Personal Consumption Expenditures (PCE) updates weights as shoppers substitute lower-priced alternatives.',
+          'Fixed-basket CPI holds item quantities constant between review cycles, whereas Personal Consumption Expenditures (PCE) updates weights dynamically as shoppers substitute lower-priced alternatives.',
       },
       {
         question: 'Why do housing costs lag current market rents in inflation indices?',
@@ -374,6 +506,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         description: 'Read live official dispatches from NASA Science and international desks.',
         route: { view: 'news-center' },
       },
+      {
+        label: 'Unit Converter (Distance, Temperature & Speed)',
+        description: 'Convert kilometers, miles, Kelvin-adjacent metrics, and astronomical scale inputs cleanly.',
+        route: { view: 'tools', toolId: 'unit-converter' },
+      },
     ],
     category: 'science-space',
     categoryName: 'Science & Space',
@@ -382,13 +519,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'TRENDVERSE Editorial Desk',
     authorRole: 'Science & Space Desk',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Added near- vs. mid-infrared spectroscopy section, dust-penetration physics, and structured context summary.',
+      'Updated December 13, 2026: Added worked cosmological redshift example, dust-scattering physics, detector cryocooling details, and Canadian Space Agency instrumentation context.',
     publishedAt: '2026-11-02',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 7,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 8,
     trending: true,
     discoverGroup: 'editors-pick',
     schemaType: 'Article',
@@ -397,35 +534,69 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'orbit',
     editorialContext: {
       whatHappened:
-        'Modern space observatories increasingly prioritize infrared detectors rather than optical-only cameras when studying exoplanet atmospheres and distant galaxies.',
+        'Flagship deep-space observatories increasingly prioritize near- and mid-infrared instruments alongside optical cameras to characterize exoplanet atmospheres and cosmic-dawn galaxies.',
       whyItMatters:
-        'Infrared spectroscopy reveals chemical fingerprints—including water vapor, methane, and carbon dioxide—alongside light emitted within the universe’s first billion years.',
+        'Infrared spectroscopy isolates atomic and molecular absorption fingerprints—such as water vapor, methane, and carbon dioxide—while capturing starlight stretched by over 13 billion years of cosmic expansion.',
       whatReadersShouldUnderstand:
-        'Infrared telescopes must be both far from Earth’s warm atmosphere and thermally shielded so their own mirrors do not blind their sensors.',
+        'Effective infrared observatories must operate above Earth’s absorbing atmosphere and isolate delicate mirrors from solar, terrestrial, and internal instrument heat.',
     },
     sections: [
       {
         id: 'cosmic-redshift-basics',
-        heading: 'Cosmic Expansion and Wavelength Stretching',
+        heading: 'Cosmic Expansion, Redshift Math, and Dust Penetration',
         paragraphs: [
-          'As light travels across billions of light-years through an expanding universe, space itself stretches the electromagnetic wave in transit—a phenomenon known as cosmological redshift. Ultraviolet and visible photons emitted by early stars shift into longer near-infrared and mid-infrared wavelengths by the time they reach our solar system.',
-          'At the same time, infrared wavelengths pass through dense clouds of interstellar dust that scatter and block shorter visible light, letting astronomers observe nascent star-forming nurseries directly.',
+          'As photons cross billions of light-years through an expanding universe, space itself stretches their wavelength in transit—a geometric effect known as cosmological redshift. Ultraviolet and blue-visible light emitted by the earliest stars shifts smoothly into longer near-infrared and mid-infrared bands before reaching detectors near Earth.',
+        ],
+        subsections: [
+          {
+            heading: 'Worked Redshift Example: Stretching Ultraviolet Light Into Infrared',
+            paragraphs: [
+              'Observed wavelength equals emitted wavelength multiplied by (1 + z), where z denotes redshift. Hydrogen’s prominent Lyman-alpha ultraviolet emission line leaves an early star at 121.6 nanometers. Observed from an early galaxy at redshift z = 10, that photon stretches eleven-fold to 121.6 × 11 ≈ 1,338 nanometers (1.34 micrometers)—squarely inside the near-infrared band invisible to conventional optical sensors.',
+            ],
+          },
+          {
+            heading: 'Why Infrared Wavelengths Pass Through Interstellar Dust',
+            paragraphs: [
+              'Star-forming nurseries hide behind dense clouds of microscopic silicate and carbon grains. Because shorter visible waves scatter strongly off dust particles comparable in width to visible light, optical cameras see opaque dark silhouettes; longer infrared waves diffract cleanly around those grains, exposing embedded protostars and planetary disks.',
+            ],
+          },
         ],
       },
       {
         id: 'near-vs-mid-infrared',
         heading: 'What Near- and Mid-Infrared Spectroscopy Reveals',
         paragraphs: [
-          'Spectrographs spread incoming infrared light into narrow wavelength channels so scientists can identify absorption and emission lines left by specific atoms and molecules. According to NASA Science documentation, different molecules absorb characteristic infrared frequencies as starlight filters through an exoplanet’s atmosphere during transit.',
-          'Because Earth’s lower atmosphere contains water vapor and carbon dioxide that absorb most incoming infrared bands—and radiates thermal heat of its own—high-sensitivity infrared astronomy cannot achieve full clarity from ground-based observatories alone.',
+          'Spectrographs disperse incoming infrared light into finely resolved wavelength channels so astrophysicists can identify emission and absorption features produced by individual elements and compounds.',
+        ],
+        subsections: [
+          {
+            heading: 'Reading Chemical Fingerprints in Exoplanet Atmospheres',
+            paragraphs: [
+              'According to NASA Science documentation, when a distant planet passes in front of its host star during a transit, a sliver of starlight filters through the planet’s upper atmosphere. Water vapor, carbon dioxide, methane, and carbon monoxide each absorb light at characteristic near- and mid-infrared wavelengths, letting teams reconstruct atmospheric chemistry and temperature profiles across light-years.',
+            ],
+          },
+          {
+            heading: 'Why Earth’s Atmosphere Restricts Ground-Based Infrared Windows',
+            paragraphs: [
+              'Water vapor and carbon dioxide in Earth’s lower troposphere absorb broad bands of incoming infrared radiation while glowing with ambient thermal heat of their own. Even high-altitude dry mountain peaks capture only narrow infrared windows, leaving space observatories indispensable for uninterrupted broadband infrared surveys.',
+            ],
+          },
         ],
       },
       {
         id: 'lagrange-point-stability',
-        heading: 'Operating at the Sun-Earth L2 Point',
+        heading: 'Thermal Isolation at the Sun-Earth L2 Orbit',
         paragraphs: [
-          'Located roughly 1.5 million kilometers beyond Earth away from the Sun, the second Sun-Earth Lagrange point (L2) allows a spacecraft to orbit the Sun in lockstep with Earth, as explained in ESA Lagrange point guides.',
-          'From L2, the Sun, Earth, and Moon always sit on the same side of the observatory. A multi-layer reflective sunshield blocks radiation from all three bodies simultaneously, letting optical mirrors cool passively below 40 Kelvin so the telescope’s own thermal glow never drowns out faint signals from billions of light-years away.',
+          'Located roughly 1.5 million kilometers beyond Earth away from the Sun, the second Sun-Earth Lagrange point (L2) balances gravitational pull and orbital motion so a telescope remains aligned with Earth’s orbit year-round, as outlined in European Space Agency (ESA) orbital guides.',
+        ],
+        subsections: [
+          {
+            heading: 'Passive Sunshields, Cryocoolers, and International Instrumentation',
+            paragraphs: [
+              'From L2, the Sun, Earth, and Moon always remain on one side of the observatory. A multi-layer reflective sunshield deflects incoming radiation so primary mirrors cool passively below 40 Kelvin, while dedicated mechanical cryocoolers chill sensitive mid-infrared detectors even closer to absolute zero so the telescope’s own faint warmth cannot blind distant cosmic signals.',
+              'Modern L2 flagship observatories rely on multinational scientific engineering—combining contributions from agencies across the United States, Europe, and Canada, where the Canadian Space Agency (CSA) supplied precision fine-guidance sensors and near-infrared slitless spectrographs supporting open global astronomy.',
+            ],
+          },
         ],
       },
     ],
@@ -440,17 +611,22 @@ export const EVERGREEN_ARTICLES: Article[] = [
         publisher: 'European Space Agency (ESA)',
         url: 'https://www.esa.int/Science_Exploration/Space_Science/What_are_Lagrange_points',
       },
+      {
+        label: 'Infrared Space Instrumentation & Fine Guidance Overview',
+        publisher: 'Canadian Space Agency (CSA)',
+        url: 'https://www.asc-csa.gc.ca/eng/satellites/jwst/',
+      },
     ],
     faqs: [
       {
         question: 'Why do deep-space telescopes observe in infrared rather than visible light alone?',
         answer:
-          'Cosmological redshift stretches ultraviolet and visible light from early galaxies into infrared wavelengths, and infrared light also penetrates dense interstellar dust clouds.',
+          'Cosmological redshift stretches ultraviolet and visible light from early galaxies by a factor of (1 + z) into infrared wavelengths, and infrared light also penetrates dense interstellar dust clouds.',
       },
       {
         question: 'Why are infrared observatories stationed at the Sun-Earth L2 point?',
         answer:
-          'From L2, roughly 1.5 million km beyond Earth, the Sun, Earth, and Moon stay on one side of the spacecraft so a sunshield can passively keep detectors cryogenic below 40 Kelvin.',
+          'From L2, roughly 1.5 million km beyond Earth, the Sun, Earth, and Moon stay on one side of the spacecraft so a sunshield can passively keep mirrors cryogenic below 40 Kelvin.',
       },
       {
         question: 'Why cannot ground-based telescopes capture the full infrared spectrum clearly?',
@@ -496,13 +672,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'TRENDVERSE Editorial Desk',
     authorRole: 'Media & Culture Desk',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Removed unattributed bitrate-savings percentage and added detailed HLS/DASH player buffering and CDN caching sections.',
+      'Updated December 13, 2026: Added encoding ladder tier structure, per-title complexity encoding, origin-shield CDN scaling, W3C Media Source Extensions citation, and 4th FAQ.',
     publishedAt: '2026-11-05',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 6,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 8,
     discoverGroup: 'popular',
     schemaType: 'Article',
     imageAlt: 'Editorial illustration of cinema frame aspect ratios and adaptive bitrate streams',
@@ -510,34 +686,63 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'aperture',
     editorialContext: {
       whatHappened:
-        'Global streaming audiences watch cinema across wildly uneven networks—from fiber broadband to congested commuter cellular links.',
+        'Global streaming audiences watch cinema and live broadcasts across widely uneven connections—from gigabit home fiber to congested commuter mobile networks.',
       whyItMatters:
-        'Adaptive bitrate (ABR) delivery and royalty-free codecs expand high-resolution video access to regions where mobile data caps and fluctuating speeds are common.',
+        'Adaptive bitrate (ABR) delivery and open royalty-free codecs preserve smooth playback across fluctuating cellular links and strict mobile data plans worldwide.',
       whatReadersShouldUnderstand:
-        'Streaming video does not download as one giant movie file; your player continuously re-evaluates bandwidth every few seconds.',
+        'Streaming video never downloads as one giant monolithic movie file; your browser or smart TV re-evaluates bandwidth at every short segment boundary.',
     },
     sections: [
       {
         id: 'abr-encoding-ladders',
-        heading: 'Inside the Adaptive Bitrate Ladder',
+        heading: 'Inside the Adaptive Bitrate Ladder and Player Buffer',
         paragraphs: [
-          'Every film or series delivered over modern over-the-top (OTT) platforms is transcoded into a multi-tier ladder of resolutions and bitrates—spanning compact 360p mobile streams up to 4K high-dynamic-range (HDR) masters—and sliced into short segments typically lasting two to six seconds.',
-          'As documented by MDN Web Docs on Dynamic Adaptive Streaming over HTTP (MPEG-DASH) and HTTP Live Streaming (HLS), the player downloads a lightweight manifest file listing available quality tiers. As playback runs, the player continuously measures segment download speed and buffer fullness, requesting a lower or higher tier at the next segment boundary without interrupting audio or picture.',
+          'Every feature film or live broadcast delivered over modern over-the-top (OTT) platforms is transcoded into a multi-tier ladder of resolutions and bitrates—for example, compact 360p mobile tiers, crisp 720p/1080p HD rungs, and 2160p 4K high-dynamic-range (HDR) masters—and sliced into aligned chunks typically lasting two to six seconds.',
+          'Each chunk starts on an independent keyframe (IDR frame) so the player can jump up or down the ladder cleanly without visual smearing or audio drift.',
+        ],
+        subsections: [
+          {
+            heading: 'Client Buffer Management: Balancing Startup Speed Against Stalls',
+            paragraphs: [
+              'As documented by MDN Web Docs on Dynamic Adaptive Streaming over HTTP (MPEG-DASH), HTTP Live Streaming (HLS), and W3C Media Source Extensions, the player first fetches a lightweight playlist manifest describing every resolution tier. To start playback quickly, players often request an early lower-bitrate segment, then measure actual throughput and buffer runway in seconds—stepping up to 1080p or 4K when bandwidth stays steady and stepping down gracefully inside a rail tunnel before the buffer runs dry.',
+            ],
+          },
         ],
       },
       {
         id: 'modern-open-codecs',
-        heading: 'Modern Open Codecs and Compression Efficiency',
+        heading: 'Modern Open Codecs and Per-Title Compression Efficiency',
         paragraphs: [
-          'Video codecs compress visual frames by eliminating spatial redundancy within a single frame and temporal redundancy between adjacent frames. The royalty-free AV1 specification maintained by the Alliance for Open Media introduces larger flexible superblocks, directional intra-prediction modes, and film-grain synthesis tools compared to older video standards.',
-          'Encoding grain parameters separately from pixel data prevents random film texture from wasting bandwidth, helping preserve cinematic texture at lower target bitrates on mobile screens and living-room televisions alike.',
+          'Video codecs shrink raw pixel streams by stripping spatial redundancy within a frame and temporal redundancy across adjacent frames. The royalty-free AV1 specification maintained by the Alliance for Open Media introduces flexible larger superblocks, directional intra-prediction modes, and film-grain synthesis compared to legacy codecs.',
+        ],
+        subsections: [
+          {
+            heading: 'Per-Title Encoding and Scene-Complexity Allocation',
+            paragraphs: [
+              'A static quiet dialogue scene or clean animation needs far less bitrate than dense rainfall, sports crowds, or fast camera pans. Per-title encoding analyzes each title’s visual complexity before assigning resolution bitrates, avoiding wasted bandwidth on simple scenes while reserving headroom for action sequences.',
+            ],
+          },
+          {
+            heading: 'Film-Grain Synthesis and Hardware Decoding Across Devices',
+            paragraphs: [
+              'Instead of burning precious bits encoding random analog grain frame by frame, AV1 models grain noise parameters separately so living-room televisions and mid-range mobile chipsets reconstruct authentic cinema texture efficiently at lower mobile data footprints.',
+            ],
+          },
         ],
       },
       {
         id: 'edge-cdn-delivery',
-        heading: 'Why Short Segments Suit Global CDN Caching',
+        heading: 'Why Short Segments Suit Global CDN Caching and Live Spikes',
         paragraphs: [
-          'Because HLS and MPEG-DASH segments are ordinary static HTTP files, content delivery networks (CDNs) can cache popular segments inside regional edge servers close to viewers. When millions of viewers stream a live finale or new release simultaneously, edge servers fulfill requests locally instead of overloading a central origin server.',
+          'Because HLS and MPEG-DASH segments are ordinary static HTTP objects, content delivery networks (CDNs) cache popular video chunks inside regional edge points of presence across North America, Europe, Australia, and India close to viewers.',
+        ],
+        subsections: [
+          {
+            heading: 'Origin Shielding and Multi-CDN Resilience During Live Premieres',
+            paragraphs: [
+              'When millions of fans tune into a simultaneous live sporting broadcast or series premiere, edge servers fulfill identical segment requests locally out of RAM cache while an intermediate origin-shield layer collapses duplicate requests, protecting central origins and supporting seamless multi-CDN failover if one regional transit provider saturates.',
+            ],
+          },
         ],
       },
     ],
@@ -552,22 +757,32 @@ export const EVERGREEN_ARTICLES: Article[] = [
         publisher: 'MDN Web Docs',
         url: 'https://developer.mozilla.org/en-US/docs/Web/Media/DASH_Adaptive_Streaming_for_HTML_5_Video',
       },
+      {
+        label: 'Media Source Extensions (MSE) Specification',
+        publisher: 'World Wide Web Consortium (W3C)',
+        url: 'https://www.w3.org/TR/media-source-2/',
+      },
     ],
     faqs: [
       {
         question: 'How does adaptive bitrate streaming prevent constant buffering?',
         answer:
-          'Videos are split into short two-to-six-second segments across multiple resolution tiers; the player monitors bandwidth and switches tiers seamlessly at segment boundaries.',
+          'Videos are split into keyframe-aligned two-to-six-second segments across multiple resolution tiers; the player monitors throughput and switches tiers seamlessly at segment boundaries before its buffer empties.',
       },
       {
         question: 'Why are streaming segments friendly to CDN caching?',
         answer:
-          'Because HLS and MPEG-DASH segments are standard static HTTP files, regional edge servers can cache and serve popular chunks close to millions of concurrent viewers.',
+          'Because HLS and MPEG-DASH segments are standard static HTTP files, regional edge servers and origin shields can cache and serve popular chunks close to millions of concurrent viewers.',
       },
       {
         question: 'What does AV1 film-grain synthesis do during video compression?',
         answer:
           'Instead of spending bitrate compressing random pixel noise frame by frame, AV1 models grain parameters separately so cinematic texture renders cleanly at lower bitrates.',
+      },
+      {
+        question: 'What is the role of HLS and MPEG-DASH manifests in streaming?',
+        answer:
+          'Manifest files list all available video resolutions, bitrates, audio tracks, and segment URLs so the player can dynamically pick the right quality chunk via standard HTTP requests.',
       },
     ],
   },
@@ -590,6 +805,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         description: 'How visual calm extends from physical reading rooms to stable digital typography.',
         route: { view: 'article', slug: 'engineering-zero-cls-digital-publications-for-global-mobile-readers' },
       },
+      {
+        label: 'Word Counter & Reading Time Estimator',
+        description: 'Plan focused study sessions and estimate quiet reading durations locally.',
+        route: { view: 'tools', toolId: 'word-counter' },
+      },
     ],
     category: 'lifestyle',
     categoryName: 'Lifestyle',
@@ -598,13 +818,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'TRENDVERSE Editorial Desk',
     authorRole: 'Design & Living Unit',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Grounded environmental guidance directly in GSA Design Excellence and WHO Housing & Health guidelines.',
+      'Updated December 13, 2026: Added light-shelf solar-angle mechanics, sound absorption vs. sound isolation distinction, climate-specific home ergonomics, ASHRAE citation, and 4th FAQ.',
     publishedAt: '2026-11-09',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 6,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 8,
     discoverGroup: 'most-read',
     schemaType: 'Article',
     imageAlt: 'Geometric architectural composition of sunlit timber beams and reading bays',
@@ -612,46 +832,81 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'pavilion',
     editorialContext: {
       whatHappened:
-        'Public libraries, university study halls, and hybrid workplaces are moving away from sealed fluorescent boxes toward daylight-oriented architectural layouts.',
+        'Public libraries, university reading rooms, and hybrid study studios are moving away from sealed fluorescent boxes toward daylight-oriented architectural layouts.',
       whyItMatters:
-        'Poorly controlled window glare and unbuffered open-plan echo reduce reading stamina and make shared spaces fatiguing.',
+        'Uncontrolled window glare, excessive contrast ratios, and open-plan acoustic echo reduce reading stamina and turn shared civic rooms fatiguing.',
       whatReadersShouldUnderstand:
-        'Good daylighting is not just bigger glass walls—it pairs indirect light diffusion with deliberate acoustic separation.',
+        'Effective daylighting is never simply adding bigger glass walls—it pairs indirect light diffusion and glare shielding with deliberate acoustic zoning.',
     },
     sections: [
       {
         id: 'circadian-daylighting',
         heading: 'Balancing Natural Daylight Without Visual Glare',
         paragraphs: [
-          'Architectural daylighting aims to carry balanced natural light into interior rooms without creating harsh brightness contrast on desks or computer displays. Exterior shading louvers, light shelves, and high clerestory windows bounce direct sunlight off matte ceilings so illumination settles evenly across reading planes.',
-          'Public building design frameworks such as the U.S. General Services Administration (GSA) Design Excellence Program emphasize integrating daylight harvesting with controllable task lighting, reducing daytime artificial lighting loads while keeping workspaces visually comfortable across changing seasons.',
+          'Architectural daylighting aims to carry even natural illumination deep into interior rooms without creating sharp brightness contrast across paper pages or computer displays. Rather than exposing desks directly to raw sky brightness, designers combine exterior shading overhangs, horizontal light shelves, and high clerestory windows to bounce sunlight across matte ceilings.',
+          'Public building frameworks such as the National Institute of Building Sciences Whole Building Design Guide (WBDG) Daylighting standards highlight daylight harvesting paired with responsive task lighting so occupants stay comfortable as cloud cover shifts.',
+        ],
+        subsections: [
+          {
+            heading: 'Indirect Light Shelves and Seasonal Sun Angles',
+            paragraphs: [
+              'Sun altitude changes substantially between winter and summer solstices. A well-proportioned exterior horizontal louver blocks steep high-angle summer solar heat gain while admitting deeper low-angle winter sun, and an interior light shelf redirects rays toward ceiling planes while casting protective shade over adjacent screen desks.',
+            ],
+          },
+          {
+            heading: 'Paired Dimming Controls and Luminance Ratios',
+            paragraphs: [
+              'Eye strain often arises not from dim rooms alone, but from extreme luminance contrast between a bright unshaded window and a dark monitor bezel. Combining diffused natural light with dimmable matte desk lamps keeps contrast ratios gentle throughout overcast afternoons and dusk transitions.',
+            ],
+          },
         ],
       },
       {
         id: 'acoustic-zoning-strategies',
         heading: 'Acoustic Zoning for Shared Reading and Focus Rooms',
         paragraphs: [
-          'Hard glass and bare concrete surfaces amplify reverberation, causing conversational noise in one corner of an open hall to carry across quiet study tables. Effective civic buildings separate spaces by acoustic tiers—placing collaborative seating near circulation cores and buffering quiet reading rooms behind vestibules, perforated timber baffles, and absorptive textiles.',
+          'Smooth glass curtain walls and exposed concrete ceilings reflect speech waves across wide distances, letting quiet phone calls or footsteps carry throughout a study floor. Well-organized libraries establish explicit acoustic zones—locating active discussion benches near lobbies while placing quiet reading bays behind enclosed vestibules.',
+        ],
+        subsections: [
+          {
+            heading: 'Sound Absorption vs. Sound Isolation in Open Layouts',
+            paragraphs: [
+              'Architecture separates two distinct acoustic mechanisms: sound absorption uses porous materials—perforated timber baffles, acoustic felt ceiling clouds, bookshelves, and heavy textiles—to shorten indoor reverberation time, whereas sound isolation relies on mass and tight door perimeter seals to block speech from passing between rooms. Libraries need both so neither echo nor neighboring voices disturb readers.',
+            ],
+          },
         ],
       },
       {
         id: 'environmental-health-principles',
-        heading: 'Ventilation, Thermal Comfort, and Everyday Ergonomics',
+        heading: 'Ventilation, Thermal Comfort, and Everyday Home Ergonomics',
         paragraphs: [
-          'As outlined in the World Health Organization (WHO) Housing and Health Guidelines, indoor environmental quality spans natural illumination, noise exposure limits, indoor air quality, and thermal stability. For individual readers designing a home study desk, simple steps—positioning monitors perpendicular to windows to prevent reflection glare and adding soft rugs or curtains to tame echo—apply the same architectural principles at room scale.',
+          'As detailed in the World Health Organization (WHO) Housing and Health Guidelines alongside indoor environmental standards published by ASHRAE, healthy study environments integrate natural illumination, quiet acoustic bounds, fresh air exchange, and stable thermal comfort.',
+        ],
+        subsections: [
+          {
+            heading: 'Applying Civic Principles to Home Study Desks Across Climates',
+            paragraphs: [
+              'Practical adaptations scale smoothly to personal study desks whether facing short winter afternoons in Canada, the UK, and northern US cities or high solar heat in Australia and India: place monitors perpendicular (90 degrees) to windows to prevent mirror glare, use sheer diffusers or cross-ventilation curtains against direct afternoon heat, and add soft rugs or fabric upholstery to dampen room echo naturally.',
+            ],
+          },
         ],
       },
     ],
     sources: [
       {
-        label: 'Indoor Environmental Quality & Design Excellence Program',
-        publisher: 'U.S. General Services Administration (GSA)',
-        url: 'https://www.gsa.gov/real-estate/design-and-construction/design-excellence-program',
+        label: 'Daylighting — Whole Building Design Guide (WBDG)',
+        publisher: 'National Institute of Building Sciences (NIBS)',
+        url: 'https://www.wbdg.org/resources/daylighting',
       },
       {
         label: 'WHO Housing and Health Guidelines',
         publisher: 'World Health Organization (WHO)',
         url: 'https://www.who.int/publications/i/item/9789241550376',
+      },
+      {
+        label: 'Thermal Environmental Conditions & Indoor Air Standards Overview',
+        publisher: 'ASHRAE',
+        url: 'https://www.ashrae.org/technical-resources/standards-and-guidelines',
       },
     ],
     faqs: [
@@ -663,12 +918,17 @@ export const EVERGREEN_ARTICLES: Article[] = [
       {
         question: 'How do libraries reduce noise in open reading halls?',
         answer:
-          'Designers use acoustic zoning—separating active circulation from study bays with vestibules, perforated timber baffles, and sound-absorbing materials.',
+          'Designers combine acoustic zoning—separating active circulation from study bays with sealed vestibules—with sound-absorbing timber baffles, ceiling clouds, and upholstered surfaces.',
       },
       {
         question: 'Where should a home study monitor be placed relative to a window?',
         answer:
           'Placing computer displays perpendicular (at a 90-degree angle) to natural windows paired with light curtains prevents direct screen reflection glare.',
+      },
+      {
+        question: 'What is the difference between sound absorption and sound isolation?',
+        answer:
+          'Sound absorption uses porous textiles, bookshelves, or acoustic baffles to reduce indoor echo inside a room, while sound isolation uses solid partitions and sealed doors to stop noise traveling between rooms.',
       },
     ],
   },
@@ -704,13 +964,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'Vicky',
     authorRole: 'Founder, Developer & Managing Editor',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Added concrete aspect-ratio, INP responsiveness, and font-loading recommendations.',
+      'Updated December 13, 2026: Expanded image/ad geometry walkthroughs, font metric synchronization, INP main-thread budgeting for mobile devices, and W3C semantic accessibility guidance.',
     publishedAt: '2026-11-12',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 6,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 8,
     discoverGroup: 'editors-pick',
     schemaType: 'Article',
     imageAlt: 'Technical layout wireframe illustrating reserved media and advertisement slots',
@@ -718,34 +978,70 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'network',
     editorialContext: {
       whatHappened:
-        'Readers on mobile devices frequently abandon news pages when late-loading banners or images push paragraphs downward mid-sentence.',
+        'Mobile readers across global cellular networks frequently abandon digital publications when late-loading banners, fonts, or un-dimensioned images push headlines downward mid-scroll.',
       whyItMatters:
-        'Cumulative Layout Shift (CLS), Interaction to Next Paint (INP), and Largest Contentful Paint (LCP) directly govern reader usability and search ranking signals.',
+        'Cumulative Layout Shift (CLS), Interaction to Next Paint (INP), and Largest Contentful Paint (LCP) govern everyday reading usability, ad-compliance safety, and search ranking signals.',
       whatReadersShouldUnderstand:
-        'Preventing layout shifts comes down to declaring geometry upfront in HTML and CSS before remote assets finish downloading.',
+        'Zero-CLS publishing relies on declaring container geometry upfront in HTML and CSS before remote assets download, paired with disciplined main-thread script budgets.',
     },
     sections: [
       {
         id: 'cumulative-layout-shift',
-        heading: 'Eliminating Layout Shift Across Images and Ad Units',
+        heading: 'Eliminating Layout Shift Across Images, Fonts, and Ad Units',
         paragraphs: [
-          'Cumulative Layout Shift (CLS) measures unexpected visual movement while a page renders. On digital magazines and news portals, unsized images and asynchronously injected advertisement containers are the two most frequent culprits behind sudden text jumps.',
-          'Declaring explicit width and height attributes (or CSS aspect-ratio boxes) lets the browser allocate the exact pixel height before an image arrives. Likewise, wrapping display ads in fixed minimum-height containers clearly separated from navigation links protects both CLS stability and accidental-click compliance.',
+          'Cumulative Layout Shift (CLS) quantifies unexpected visual movement across the lifetime of a page. On digital magazines and news desks, unsized photographs, dynamically injected promotional slots, and late-swapping web fonts remain the primary triggers behind sudden paragraph jumps.',
+          'Declaring explicit width and height attributes (for example, width="1200" height="675" paired with CSS aspect-ratio: 16 / 9) lets the browser engine compute exact vertical height before the first image byte finishes downloading.',
+        ],
+        subsections: [
+          {
+            heading: 'Reserving Fixed Slot Heights for Dynamic Newsroom Widgets and Ads',
+            paragraphs: [
+              'Asynchronous display advertising, live wire tickers, and deferred news modules frequently arrive hundreds of milliseconds after initial paint. Wrapping every dynamic container in a deterministic CSS min-height box—with clear spacing separating banners from interactive navigation controls—protects both visual CLS stability and accidental-click compliance across viewports.',
+            ],
+          },
+          {
+            heading: 'Synchronizing Webfont Loading With Matched Fallbacks',
+            paragraphs: [
+              'When an editorial serif or display sans-serif webfont loads asynchronously via font-display: swap, a fallback system font renders immediately. If the fallback font has noticeably narrower character widths than the final typeface, headlines wrap onto fewer or more lines upon swap, causing vertical reflow. Selecting size-matched fallback metrics and preloading only critical font weights keeps typography rock-steady.',
+            ],
+          },
         ],
       },
       {
         id: 'lcp-and-inp-discipline',
-        heading: 'Fast First Paint and Responsive Interactions',
+        heading: 'Fast First Paint and Responsive Interactions on Global Hardware',
         paragraphs: [
-          'Alongside visual stability, Largest Contentful Paint (LCP) tracks how quickly the main headline or hero image becomes visible, while Interaction to Next Paint (INP) measures responsiveness when a reader taps a menu, tab, or search input.',
-          'Code-splitting secondary views, loading system-friendly font fallbacks with font-display: swap, and keeping heavy third-party scripts consent-gated and asynchronous prevent main-thread blocking on modest mobile processors.',
+          'Alongside visual stability, Largest Contentful Paint (LCP) measures how quickly the primary article headline or hero photograph renders, while Interaction to Next Paint (INP) tracks end-to-end delay when a reader taps a menu drawer, language switch, or calculator tab.',
+          'Optimizing strictly on flagship desktops over fiber broadband hides bottlenecks experienced on mid-range mobile chipsets common across India, commuter rail lines in Europe, and regional cellular corridors in North America or Australia.',
+        ],
+        subsections: [
+          {
+            heading: 'Trimming Main-Thread Long Tasks With Route Code Splitting',
+            paragraphs: [
+              'Splitting secondary tool suites, charting views, and interactive workspaces into on-demand JavaScript chunks prevents heavy parsing bursts during initial article load. Keeping main-thread tasks well under 50 milliseconds ensures user taps paint visual feedback promptly, while marking above-the-fold hero media with high fetch priority rather than lazy loading protects LCP.',
+            ],
+          },
+          {
+            heading: 'Measuring Real Field Experience vs. Synthetic Lab Audits',
+            paragraphs: [
+              'Synthetic Lighthouse runs on fixed throttling profiles help catch regressions before deployment, whereas field telemetry captures real-world device variety, cache hit rates, and fluctuating cellular latency. Reviewing both perspectives together follows Chrome Engineering recommendations in web.dev Core Web Vitals documentation.',
+            ],
+          },
         ],
       },
       {
         id: 'semantic-html-for-crawlers',
-        heading: 'Semantic Document Structure and Structured Data',
+        heading: 'Semantic Document Structure, Accessibility, and Structured Data',
         paragraphs: [
-          'Clean HTML5 landmarks—including header, nav, main, article, and aside—help assistive screen readers and search engine parsers distinguish editorial prose from page chrome. Pairing semantic markup with accurate Schema.org JSON-LD gives crawlers unambiguous context without bloating page weight.',
+          'Clean HTML5 landmarks—including header, nav, main, article, aside, and footer—allow screen readers, keyboard navigation tools, and search crawlers to distinguish authoritative editorial prose from surrounding site chrome.',
+        ],
+        subsections: [
+          {
+            heading: 'Structured Data Integrity and Canonical Hygiene',
+            paragraphs: [
+              'Maintaining a single H1 headline per page followed by ordered H2 and H3 subsections establishes transparent document outline hierarchy as guided by W3C WAI accessibility tutorials. Pairing semantic HTML with accurate Schema.org Article JSON-LD—verifying that headline, author, publication date, modification date, word count, and visible FAQ answers match rendered copy exactly—gives crawlers unambiguous metadata without bloating page weight.',
+            ],
+          },
         ],
       },
     ],
@@ -760,17 +1056,22 @@ export const EVERGREEN_ARTICLES: Article[] = [
         publisher: 'Google Search Central',
         url: 'https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data',
       },
+      {
+        label: 'Page Structure & Semantic Regions Tutorial',
+        publisher: 'W3C Web Accessibility Initiative (WAI)',
+        url: 'https://www.w3.org/WAI/tutorials/page-structure/',
+      },
     ],
     faqs: [
       {
         question: 'What causes Cumulative Layout Shift (CLS) on digital news sites?',
         answer:
-          'Unsized images and dynamically injected ad slots without reserved container height push surrounding paragraphs down after initial paint.',
+          'Unsized images, webfont metric mismatches upon swap, and dynamically injected ad or widget slots without reserved container height push surrounding paragraphs down after initial paint.',
       },
       {
         question: 'How can publishers eliminate layout jumps?',
         answer:
-          'Declare explicit width/height or aspect-ratio geometry in HTML/CSS for media, reserve fixed minimum heights for ad containers, and pair font fallbacks with font-display: swap.',
+          'Declare explicit width/height or aspect-ratio geometry in HTML/CSS for media, reserve fixed minimum heights for ad containers, and pair size-matched font fallbacks with font-display: swap.',
       },
       {
         question: 'How do Largest Contentful Paint (LCP) and Interaction to Next Paint (INP) differ?',
@@ -780,7 +1081,7 @@ export const EVERGREEN_ARTICLES: Article[] = [
       {
         question: 'Why combine semantic HTML5 landmarks with Schema.org JSON-LD?',
         answer:
-          'Semantic landmarks like header, nav, main, article, and aside aid screen readers, while valid JSON-LD clarifies authorship, dates, and publisher metadata for crawlers.',
+          'Semantic landmarks like header, nav, main, article, and aside aid screen readers and keyboard navigation, while valid JSON-LD clarifies authorship, dates, and publisher metadata for crawlers.',
       },
     ],
   },
@@ -790,7 +1091,7 @@ export const EVERGREEN_ARTICLES: Article[] = [
     title: 'Understanding Real Yield, Inflation Adjustment, and Compounding Horizons',
     seoTitle: 'Real Yield & Inflation Adjustment — TRENDVERSE',
     subtitle: 'Why headline interest rates tell only half the story, and how simple arithmetic separates purchasing-power growth from nominal returns.',
-    summary: 'An educational financial literacy primer explaining nominal vs. real yield, a worked Fisher equation example, and fee compounding.',
+    summary: 'An educational financial literacy primer explaining nominal vs. real yield, worked Fisher equation calculations, fee drag, and compounding.',
     seoDescription: 'Calculate real purchasing-power return after inflation using the exact Fisher equation, and see how recurring fees compound over 20-30 years.',
     contextualLinks: [
       {
@@ -816,13 +1117,13 @@ export const EVERGREEN_ARTICLES: Article[] = [
     authorName: 'TRENDVERSE Editorial Desk',
     authorRole: 'Economics & Markets Literacy Unit',
     reviewedBy: 'Vicky — Founder & Managing Editor',
-    lastReviewedAt: '2026-11-24',
+    lastReviewedAt: '2026-12-13',
     editorialStatus: 'human-reviewed',
     correctionNote:
-      'Updated November 24, 2026: Added worked numerical Fisher equation calculation, fee compounding example, and U.S. SEC Investor.gov reference.',
+      'Updated December 13, 2026: Added negative real-yield compounding example, 25-year fee drag arithmetic, pre-tax vs. post-inflation mechanics, and U.S. TreasuryDirect TIPS documentation.',
     publishedAt: '2026-11-15',
-    updatedAt: '2026-11-24',
-    readTimeMinutes: 6,
+    updatedAt: '2026-12-13',
+    readTimeMinutes: 8,
     discoverGroup: 'most-read',
     schemaType: 'Article',
     imageAlt: 'Minimalist chart geometry comparing nominal curves against inflation-adjusted real returns',
@@ -830,11 +1131,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
     visualMotif: 'ledger',
     editorialContext: {
       whatHappened:
-        'Higher nominal deposit yields often coincide with elevated inflation, making it harder for everyday savers to judge whether their money is actually gaining ground.',
+        'Periods of higher headline deposit interest rates often coincide with elevated consumer inflation, making it difficult for everyday savers to judge whether their money is genuinely gaining ground.',
       whyItMatters:
-        'Evaluating savings strictly on headline interest rates can hide gradual erosion of purchasing power—or the long-term drag of recurring account fees.',
+        'Evaluating savings or long-term accounts strictly on headline nominal percentages can conceal steady erosion of purchasing power—and hide the geometric drag of recurring annual account fees.',
       whatReadersShouldUnderstand:
-        'Educational comparison only: real return adjusts nominal growth for inflation using exact compounding arithmetic, not guesswork.',
+        'Educational comparison only: real return adjusts nominal growth for inflation using exact compounding arithmetic across currencies and borders.',
     },
     sections: [
       {
@@ -842,15 +1143,40 @@ export const EVERGREEN_ARTICLES: Article[] = [
         heading: 'Worked Example: Nominal Yield vs. Real Return',
         paragraphs: [
           'Suppose a savings deposit pays 6 percent nominal interest over one year, while consumer prices rise 4 percent during the same twelve months. Starting with 1,000 units of currency, your account balance grows to 1,060—but a basket of goods that cost 1,000 at the start of the year now costs 1,040.',
-          'Using the exact Fisher equation—Real Return = ((1 + nominal rate) / (1 + inflation rate)) − 1—we compute (1.06 / 1.04) − 1 ≈ 0.0192, or 1.92 percent in real purchasing power (slightly lower than the quick 6% − 4% = 2% rule-of-thumb subtraction). Evaluating returns in real terms provides a consistent cross-border lens regardless of local currency.',
+          'Using the exact Fisher equation—Real Return = ((1 + nominal rate) / (1 + inflation rate)) − 1—we compute (1.06 / 1.04) − 1 ≈ 0.01923, or 1.92 percent in real purchasing power (slightly lower than the quick 6% − 4% = 2% rule-of-thumb subtraction). Evaluating returns in real terms provides a consistent international lens whether you budget in US dollars, pounds, Canadian dollars, Australian dollars, or Indian rupees.',
+        ],
+        subsections: [
+          {
+            heading: 'When Inflation Exceeds Deposit Yields: Multi-Year Purchasing-Power Erosion',
+            paragraphs: [
+              'Consider the reverse scenario: an account earns 3 percent nominal interest while annual inflation runs at 5 percent. Applying the Fisher equation yields (1.03 / 1.05) − 1 ≈ −0.01905, or roughly −1.90 percent in real purchasing power per year. Even though the nominal account balance rises from 1,000 to roughly 1,159 over five years, cumulative real purchasing power falls to (0.98095)^5 ≈ 0.908—meaning real buying power declines by just over 9 percent.',
+            ],
+          },
         ],
       },
       {
         id: 'horizon-sensitivity',
-        heading: 'Why Time Horizon and Fees Compound Together',
+        heading: 'Why Time Horizon, Fees, and Taxation Compound Together',
         paragraphs: [
-          'Over multi-decade horizons, compound growth works symmetrically on both returns and recurring annual fees. As illustrated in educational materials from OECD financial literacy programs and U.S. SEC Investor.gov calculators, a 1 percent difference in annual net return or fee drag widens substantially over 20 or 30 years because every year’s fee reduces the principal base that compounds in future years.',
-          'Educational Note: This article explains standard mathematical relationships for financial literacy only and does not constitute personalized investment or tax advice.',
+          'Over multi-decade horizons, compound arithmetic acts symmetrically on positive returns and recurring annual fees. As demonstrated in OECD financial education guidance and U.S. SEC Investor.gov compound-interest tools, keeping annual cost drag small preserves principal that continues compounding year after year.',
+          'To illustrate purely with standard compounding math: 1,000 units compounding for 25 years at 6.0 percent annual net growth reaches 1,000 × (1.06)^25 ≈ 4,291.87. With a 1.0 percent recurring annual fee reducing net annual growth to 5.0 percent, the same starting sum grows to 1,000 × (1.05)^25 ≈ 3,386.35—demonstrating how a seemingly modest annual deduction compounds into a wide terminal gap over decades.',
+        ],
+        subsections: [
+          {
+            heading: 'Why Statutory Taxes Often Apply to Nominal Rather Than Real Gains',
+            paragraphs: [
+              'Across most tax jurisdictions—including the United States, United Kingdom, Canada, Australia, and India—statutory interest income taxes generally apply to nominal interest earned rather than inflation-adjusted real interest. For instance, if a saver earns 6 percent nominal interest taxed at a hypothetical 25 percent rate, after-tax nominal growth drops to 4.5 percent; against 4 percent inflation, after-tax real return shrinks to (1.045 / 1.04) − 1 ≈ 0.48 percent. Understanding pre-tax versus post-tax real yield explains why recognized tax-advantaged accounts documented by official national agencies matter to long-horizon savers.',
+            ],
+          },
+        ],
+      },
+      {
+        id: 'comparing-cross-border-benchmarks',
+        heading: 'Applying Real-Return Arithmetic to Pay and Indexed Instruments',
+        paragraphs: [
+          'Real-return arithmetic extends well beyond savings accounts. Professionals comparing multi-year employment contracts can benchmark annual salary increments against official local inflation indices—if living costs rise 4 percent and a salary increases 4 percent, real compensation remains flat rather than growing.',
+          'In sovereign fixed-income markets, several governments issue inflation-indexed securities—such as Treasury Inflation-Protected Securities (TIPS) documented by U.S. TreasuryDirect, UK Index-Linked Gilts, Canadian Real Return Bonds, and Australian Treasury Indexed Bonds—whose principal adjusts directly with published consumer price indices so investors see the stated real coupon above inflation clearly.',
+          'Educational Note: This article explains standard mathematical relationships for international financial literacy only and does not constitute personalized investment, banking, or tax advice.',
         ],
       },
     ],
@@ -865,6 +1191,11 @@ export const EVERGREEN_ARTICLES: Article[] = [
         publisher: 'U.S. Securities and Exchange Commission (Investor.gov)',
         url: 'https://www.investor.gov/financial-tools-calculators/calculators/compound-interest-calculator',
       },
+      {
+        label: 'Treasury Inflation-Protected Securities (TIPS) Reference',
+        publisher: 'U.S. Department of the Treasury (TreasuryDirect)',
+        url: 'https://www.treasurydirect.gov/marketable-securities/tips/',
+      },
     ],
     faqs: [
       {
@@ -873,9 +1204,14 @@ export const EVERGREEN_ARTICLES: Article[] = [
           'Exact Real Return = ((1 + nominal rate) / (1 + inflation rate)) − 1. For a 6% nominal yield and 4% inflation, (1.06 / 1.04) − 1 equals roughly 1.92% real purchasing-power growth.',
       },
       {
+        question: 'Can real return be negative even when nominal interest is positive?',
+        answer:
+          'Yes. If a deposit pays 3% nominal interest while inflation runs at 5%, (1.03 / 1.05) − 1 equals roughly −1.90% per year in real purchasing power, meaning the balance grows numerically while buying fewer goods.',
+      },
+      {
         question: 'Why do small annual fee differences matter over 20 to 30 years?',
         answer:
-          'Because recurring fees shrink the principal base each year, losing that portion of future compound growth over multi-decade horizons.',
+          'Because recurring fees shrink the principal base each year, losing all future compound growth that fee portion would have generated—turning a 1% annual difference into a wide multi-decade gap.',
       },
       {
         question: 'Why is the exact Fisher equation more accurate than simple subtraction?',

@@ -19,6 +19,10 @@ export interface ArticleSection {
   id: string;
   heading: string;
   paragraphs: string[];
+  subsections?: Array<{
+    heading: string;
+    paragraphs: string[];
+  }>;
   pullQuote?: string;
 }
 

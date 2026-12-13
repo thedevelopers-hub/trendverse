@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Globe, Menu, Search, X } from 'lucide-react';
 import { AppRoute } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
-import { trackCtaClick } from '../utils/thirdPartyScripts';
+import { trackCtaClick, trackLanguageSelect } from '../utils/thirdPartyScripts';
 import { LANGUAGE_META, LanguageCode, SUPPORTED_LANGUAGES, useI18n } from '../i18n/index';
 
 interface HeaderProps {
@@ -65,7 +65,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpen
 
   const handleLanguageChange = (nextLang: LanguageCode) => {
     setMobileMenuOpen(false);
-    trackCtaClick({ ctaName: `switch_lang_${nextLang}`, ctaLocation: 'header' });
+    trackLanguageSelect({ nextLang, previousLang: lang, location: 'header' });
     onSwitchLanguage(nextLang);
   };
 

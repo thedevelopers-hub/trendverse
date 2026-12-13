@@ -9,7 +9,13 @@ import {
 } from '../data/localizedContent';
 import { routeToUrl } from '../utils/routes';
 import { applySeoForArticle } from '../utils/seo';
-import { trackCtaClick } from '../utils/thirdPartyScripts';
+import {
+  trackArticleEngagement,
+  trackArticleView,
+  trackCategoryClick,
+  trackCtaClick,
+  trackOutboundSourceClick,
+} from '../utils/thirdPartyScripts';
 import { EditorialVisual } from './EditorialVisual';
 import { AdSlot } from './AdSlot';
 import { pickLang, useI18n } from '../i18n/index';
@@ -47,7 +53,40 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
 
   useEffect(() => {
     applySeoForArticle(article, lang);
+    trackArticleView({
+      slug: article.slug,
+      category: article.category,
+      lang,
+      title: article.title,
+    });
   }, [article, lang]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    let settled = false;
+    const fire = (trigger: 'scroll_60' | 'read_15s') => {
+      if (settled) return;
+      settled = true;
+      trackArticleEngagement({
+        slug: article.slug,
+        category: article.category,
+        lang,
+        trigger,
+      });
+    };
+    const timer = window.setTimeout(() => fire('read_15s'), 15000);
+    const onScroll = () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      if (docHeight > 0 && window.scrollY / docHeight >= 0.6) {
+        fire('scroll_60');
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [article.slug, article.category, lang]);
 
   const [copied, setCopied] = useState(false);
   const authorProfile = getLocalizedAuthorProfile(article.authorId, lang);
@@ -127,7 +166,10 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         <span aria-hidden="true">/</span>
         <a
           href={routeToUrl({ view: 'category', slug: article.category }, lang)}
-          onClick={(e) => handleSpaNav(e, { view: 'category', slug: article.category })}
+          onClick={(e) => {
+            trackCategoryClick({ categorySlug: article.category, location: 'article_breadcrumb', lang });
+            handleSpaNav(e, { view: 'category', slug: article.category });
+          }}
           className="hover:text-blue-600 cursor-pointer"
         >
           {article.categoryName}
@@ -143,7 +185,10 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mb-3">
           <a
             href={routeToUrl({ view: 'category', slug: article.category }, lang)}
-            onClick={(e) => handleSpaNav(e, { view: 'category', slug: article.category })}
+            onClick={(e) => {
+              trackCategoryClick({ categorySlug: article.category, location: 'article_badge', lang });
+              handleSpaNav(e, { view: 'category', slug: article.category });
+            }}
             className="font-semibold text-blue-600 hover:underline cursor-pointer"
           >
             {article.categoryName}
@@ -370,6 +415,21 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                     ))}
                   </div>
 
+                  {section.subsections && section.subsections.length > 0 && (
+                    <div className="mt-6 space-y-5">
+                      {section.subsections.map((sub) => (
+                        <div key={sub.heading} className="space-y-3">
+                          <h3 className="font-display text-lg sm:text-xl font-semibold text-slate-900">
+                            {sub.heading}
+                          </h3>
+                          {sub.paragraphs.map((subPara, spIdx) => (
+                            <p key={spIdx}>{subPara}</p>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   {section.pullQuote && (
                     <blockquote className="my-8 border-y border-slate-200 py-5 font-display text-xl sm:text-2xl italic leading-relaxed text-slate-900">
                       “{section.pullQuote}”
@@ -449,9 +509,14 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                       {matchingCat ? (
                         <a
                           href={routeToUrl({ view: 'category', slug: matchingCat.slug }, lang)}
-                          onClick={(e) =>
-                            handleSpaNav(e, { view: 'category', slug: matchingCat.slug })
-                          }
+                          onClick={(e) => {
+                            trackCategoryClick({
+                              categorySlug: matchingCat.slug,
+                              location: 'article_topics',
+                              lang,
+                            });
+                            handleSpaNav(e, { view: 'category', slug: matchingCat.slug });
+                          }}
                           className="font-medium text-blue-700 hover:underline cursor-pointer"
                         >
                           {label}
@@ -480,6 +545,13 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                           href={src.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackOutboundSourceClick({
+                              publisher: src.publisher,
+                              destinationUrl: src.url,
+                              location: 'article_sources',
+                            })
+                          }
                           className="font-medium text-blue-600 hover:underline"
                         >
                           {src.label}
@@ -607,7 +679,14 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                   <a
                     key={cat.slug}
                     href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
-                    onClick={(e) => handleSpaNav(e, { view: 'category', slug: cat.slug })}
+                    onClick={(e) => {
+                      trackCategoryClick({
+                        categorySlug: cat.slug,
+                        location: 'article_desks_bar',
+                        lang,
+                      });
+                      handleSpaNav(e, { view: 'category', slug: cat.slug });
+                    }}
                     className={`rounded-lg border px-3 py-1.5 transition-colors cursor-pointer ${
                       cat.slug === article.category
                         ? 'border-blue-600 bg-blue-600 text-white'

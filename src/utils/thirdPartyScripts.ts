@@ -188,3 +188,135 @@ export function trackFormSubmit(params: {
     ...(cleanCat ? { form_category: cleanCat } : {}),
   });
 }
+
+let lastArticleViewKey = '';
+const trackedArticleEngagementKeys = new Set<string>();
+
+export function trackArticleView(params: {
+  slug: string;
+  category: string;
+  lang: string;
+  title: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  const key = `${params.lang}:${params.slug}`;
+  if (key === lastArticleViewKey) return;
+  lastArticleViewKey = key;
+  ensureGtagInterface();
+  window.gtag?.('event', 'article_view', {
+    article_slug: sanitizeEventString(params.slug, 100),
+    article_category: sanitizeEventString(params.category, 40),
+    page_language: sanitizeEventString(params.lang, 10),
+    article_title: sanitizeEventString(params.title, 100),
+  });
+}
+
+export function trackArticleEngagement(params: {
+  slug: string;
+  category: string;
+  lang: string;
+  trigger: 'scroll_60' | 'read_15s';
+}): void {
+  if (typeof window === 'undefined') return;
+  const key = `${params.lang}:${params.slug}`;
+  if (trackedArticleEngagementKeys.has(key)) return;
+  trackedArticleEngagementKeys.add(key);
+  ensureGtagInterface();
+  window.gtag?.('event', 'article_engagement', {
+    article_slug: sanitizeEventString(params.slug, 100),
+    article_category: sanitizeEventString(params.category, 40),
+    page_language: sanitizeEventString(params.lang, 10),
+    engagement_trigger: params.trigger,
+  });
+}
+
+export function trackSearch(params: {
+  scopeFilter: string;
+  queryLength: number;
+  dateFilter?: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  ensureGtagInterface();
+  window.gtag?.('event', 'search', {
+    search_scope: sanitizeEventString(params.scopeFilter, 30),
+    query_length: Math.max(0, Math.min(200, Math.round(params.queryLength))),
+    ...(params.dateFilter ? { date_filter: sanitizeEventString(params.dateFilter, 16) } : {}),
+  });
+}
+
+export function trackSearchResultClick(params: {
+  resultType: 'news' | 'article' | 'trend' | 'ai-tool' | 'utility';
+  resultId: string;
+  scopeFilter: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  ensureGtagInterface();
+  window.gtag?.('event', 'search_result_click', {
+    result_type: params.resultType,
+    result_id: sanitizeEventString(params.resultId, 80),
+    search_scope: sanitizeEventString(params.scopeFilter, 30),
+  });
+}
+
+export function trackLanguageSelect(params: {
+  nextLang: string;
+  previousLang: string;
+  location: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  ensureGtagInterface();
+  window.gtag?.('event', 'language_select', {
+    selected_language: sanitizeEventString(params.nextLang, 10),
+    previous_language: sanitizeEventString(params.previousLang, 10),
+    ui_location: sanitizeEventString(params.location, 40),
+  });
+}
+
+export function trackCategoryClick(params: {
+  categorySlug: string;
+  location: string;
+  lang: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  ensureGtagInterface();
+  window.gtag?.('event', 'category_click', {
+    category_slug: sanitizeEventString(params.categorySlug, 40),
+    ui_location: sanitizeEventString(params.location, 40),
+    page_language: sanitizeEventString(params.lang, 10),
+  });
+}
+
+export function trackToolUsage(params: {
+  toolName: string;
+  action: string;
+  location: 'tools_hub' | 'careers_tools';
+}): void {
+  if (typeof window === 'undefined') return;
+  ensureGtagInterface();
+  window.gtag?.('event', 'tool_usage', {
+    tool_name: sanitizeEventString(params.toolName, 50),
+    tool_action: sanitizeEventString(params.action, 40),
+    ui_location: params.location,
+  });
+}
+
+export function trackOutboundSourceClick(params: {
+  publisher: string;
+  destinationUrl: string;
+  location: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  ensureGtagInterface();
+  let host = 'external';
+  try {
+    host = new URL(params.destinationUrl).hostname.replace(/^www\./, '');
+  } catch {
+    host = 'external';
+  }
+  window.gtag?.('event', 'outbound_source_click', {
+    source_publisher: sanitizeEventString(params.publisher, 60),
+    destination_host: sanitizeEventString(host, 80),
+    ui_location: sanitizeEventString(params.location, 40),
+  });
+}
+
