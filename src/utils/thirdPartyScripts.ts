@@ -98,15 +98,18 @@ export function syncThirdPartyScriptsWithConsent(consent: PrivacyConsentState): 
     window.gtag?.('set', 'url_passthrough', false);
   }
 
-  // 2. Google AdSense (only loaded when explicitly enabled, valid client ID set, AND advertising consent granted)
+  // 2. Google AdSense (prevent duplicate injection if verification script is already in <head>;
+  // only dynamically inject when explicitly enabled, valid client ID set, AND advertising consent granted)
+  const existingAdsenseScript = document.querySelector(
+    'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"], script[data-trendverse-adsense="true"]'
+  );
+  if (existingAdsenseScript) {
+    adsenseLoaded = true;
+    return;
+  }
+
   const adsClient = getNormalizedAdSenseClientId();
-  if (
-    isAdSenseActive() &&
-    adsClient &&
-    consent.advertising &&
-    !adsenseLoaded &&
-    !document.querySelector('script[data-trendverse-adsense="true"]')
-  ) {
+  if (isAdSenseActive() && adsClient && consent.advertising && !adsenseLoaded) {
     adsenseLoaded = true;
     const adScript = document.createElement('script');
     adScript.async = true;
