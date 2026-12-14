@@ -14,7 +14,12 @@ import {
 } from 'lucide-react';
 import { CareerOpportunity } from '../../../server/types';
 import { formatRelativeTime } from '../../utils/timeFormat';
-import { trackCtaClick, trackFormSubmit } from '../../utils/thirdPartyScripts';
+import {
+  trackCareersOutboundApply,
+  trackCtaClick,
+  trackFormSubmit,
+  trackOutboundSourceClick,
+} from '../../utils/thirdPartyScripts';
 import { LANGUAGE_META, pickLang, useI18n } from '../../i18n/index';
 
 interface JobListingCardProps {
@@ -145,6 +150,15 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
                 href={job.companyWebsite}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  trackOutboundSourceClick({
+                    publisher: job.company,
+                    destinationUrl: job.companyWebsite!,
+                    location: 'careers_company_site',
+                    contentCategory: 'careers',
+                    lang,
+                  })
+                }
                 className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
               >
                 <span>{pickLang(lang, 'Company site', 'कंपनी साइट', 'कंपनी साइट')}</span>
@@ -277,6 +291,15 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
               href={job.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackOutboundSourceClick({
+                  publisher: job.sourceName,
+                  destinationUrl: job.sourceUrl,
+                  location: 'careers_source_link',
+                  contentCategory: 'careers',
+                  lang,
+                })
+              }
               className="font-medium text-slate-700 underline hover:text-blue-700"
             >
               {job.sourceName}
@@ -310,6 +333,20 @@ export const JobListingCard: React.FC<JobListingCardProps> = ({
                 ctaName: 'apply_original_source',
                 ctaLocation: 'careers_listing',
                 destination: job.sourceName,
+                contentCategory: 'careers',
+              });
+              trackOutboundSourceClick({
+                publisher: job.sourceName,
+                destinationUrl: job.applicationUrl,
+                location: 'careers_apply_link',
+                contentCategory: 'careers',
+                lang,
+              });
+              trackCareersOutboundApply({
+                publisher: job.sourceName,
+                destinationUrl: job.applicationUrl,
+                employmentType: job.employmentType,
+                lang,
               });
               onViewOpportunity(job);
             }}

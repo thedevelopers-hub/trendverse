@@ -43,6 +43,25 @@ export type ArticleEditorialStatus =
   | 'needs-editorial-verification'
   | 'draft-pending-review';
 
+export type EditorialOriginType =
+  | 'original-explainer'
+  | 'localized-adaptation'
+  | 'live-wire-digest';
+
+export interface ArticleUpdateEntry {
+  date: string;
+  summary: string;
+  reviewer?: string;
+}
+
+export interface ArticleFeaturedImage {
+  png1600: string;
+  webp1600: string;
+  webp800: string;
+  width: number;
+  height: number;
+}
+
 export interface AuthorProfile {
   id: string;
   name: string;
@@ -75,8 +94,11 @@ export interface Article {
   authorRole: string;
   reviewedBy?: string;
   lastReviewedAt?: string;
+  sourceVerifiedAt?: string;
   editorialStatus?: ArticleEditorialStatus;
+  editorialOrigin?: EditorialOriginType;
   correctionNote?: string;
+  updateHistory?: ArticleUpdateEntry[];
   editorialContext?: ArticleEditorialContext;
   publishedAt: string;
   updatedAt: string;
@@ -86,6 +108,7 @@ export interface Article {
   discoverGroup?: 'popular' | 'editors-pick' | 'most-read';
   schemaType: 'Article' | 'NewsArticle';
   imageUrl?: string;
+  featuredImage?: ArticleFeaturedImage;
   imageAlt: string;
   imageCaption: string;
   visualMotif: CategoryInfo['visualMotif'];

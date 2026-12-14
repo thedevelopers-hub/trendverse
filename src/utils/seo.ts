@@ -118,6 +118,12 @@ function computeArticleWordCount(article: Article): number {
   return tokens.length;
 }
 
+function resolveAbsoluteImageUrl(origin: string, imageUrl?: string): string {
+  if (!imageUrl) return `${origin}/og-image.png`;
+  if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+  return `${origin}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
+}
+
 function applySharedSocialTags(opts: {
   title: string;
   description: string;
@@ -127,13 +133,16 @@ function applySharedSocialTags(opts: {
   includeAlternateLocales?: boolean;
   author?: string;
   imageUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageAlt?: string;
   publishedTime?: string;
   modifiedTime?: string;
   articleSection?: string;
 }): void {
   const lang = opts.lang ?? 'en';
   const origin = getCanonicalOrigin();
-  const resolvedImage = opts.imageUrl || `${origin}/og-image.png`;
+  const resolvedImage = resolveAbsoluteImageUrl(origin, opts.imageUrl);
   document.documentElement.lang = LANGUAGE_META[lang].htmlLang;
 
   upsertMeta('name', 'description', opts.description);
@@ -150,6 +159,23 @@ function applySharedSocialTags(opts: {
   upsertMeta('name', 'twitter:description', opts.description);
   upsertMeta('name', 'twitter:url', opts.url);
   upsertMeta('property', 'og:image', resolvedImage);
+  if (resolvedImage.endsWith('/og-image.png')) {
+    upsertMeta('property', 'og:image:width', '1200');
+    upsertMeta('property', 'og:image:height', '630');
+  } else if (opts.imageWidth && opts.imageHeight) {
+    upsertMeta('property', 'og:image:width', String(opts.imageWidth));
+    upsertMeta('property', 'og:image:height', String(opts.imageHeight));
+  } else {
+    removeMeta('property', 'og:image:width');
+    removeMeta('property', 'og:image:height');
+  }
+  if (opts.imageAlt) {
+    upsertMeta('property', 'og:image:alt', opts.imageAlt);
+    upsertMeta('name', 'twitter:image:alt', opts.imageAlt);
+  } else {
+    removeMeta('property', 'og:image:alt');
+    removeMeta('name', 'twitter:image:alt');
+  }
   upsertMeta('name', 'twitter:image', resolvedImage);
 
   if (opts.ogType === 'article') {
@@ -378,7 +404,12 @@ export function applySeoForArticle(article: Article, lang: LanguageCode = 'en'):
 
   const isDraft = article.editorialStatus === 'draft-pending-review';
   const authorType = article.authorId === 'vicky' ? 'Person' : 'Organization';
-  const resolvedImage = article.imageUrl || `${origin}/og-image.png`;
+  const resolvedImage = resolveAbsoluteImageUrl(
+    origin,
+    article.featuredImage?.png1600 || article.imageUrl
+  );
+  const imageWidth = article.featuredImage?.width ?? (resolvedImage.endsWith('/og-image.png') ? 1200 : 1600);
+  const imageHeight = article.featuredImage?.height ?? (resolvedImage.endsWith('/og-image.png') ? 630 : 900);
 
   document.title = title;
   upsertRobots(isDraft ? 'noindex, follow' : 'index, follow, max-image-preview:large');
@@ -390,6 +421,9 @@ export function applySeoForArticle(article: Article, lang: LanguageCode = 'en'):
     lang,
     includeAlternateLocales: !isDraft && !article.externalUrl,
     imageUrl: resolvedImage,
+    imageWidth,
+    imageHeight,
+    imageAlt: article.imageAlt,
     author: article.authorName || FOUNDER_BRAND_IDENTITY.founderName,
     publishedTime: article.publishedAt,
     modifiedTime: article.updatedAt,
@@ -412,7 +446,15 @@ export function applySeoForArticle(article: Article, lang: LanguageCode = 'en'):
         headline: article.title,
         description: desc,
         url: canonicalUrl,
-        image: [resolvedImage],
+        image: [
+          {
+            '@type': 'ImageObject',
+            url: resolvedImage,
+            width: imageWidth,
+            height: imageHeight,
+            caption: article.imageCaption || article.imageAlt,
+          },
+        ],
         datePublished: article.publishedAt,
         dateModified: article.updatedAt,
         inLanguage: lang,

@@ -11,6 +11,7 @@ import {
   Article,
   CareersTab,
   CareerToolId,
+  CategorySlug,
   EditorialDraft,
   PolicyPageId,
   ToolId,
@@ -60,10 +61,17 @@ import {
 import {
   clearVisitorActivity,
   initVisitorActivity,
+  ReaderPreferences,
+  ReadingGoalConfig,
+  recordDailyReadActivity,
   saveVisitorActivity,
+  toggleFollowedCategory,
+  updateReaderPreferences,
+  updateReadingGoal,
+  upsertArticleProgress,
   VisitorActivityState,
 } from './utils/visitorActivity';
-import { trackSpaPageView } from './utils/thirdPartyScripts';
+import { trackReaderInteraction, trackSpaPageView } from './utils/thirdPartyScripts';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ConsentBanner } from './components/ConsentBanner';
@@ -549,27 +557,45 @@ export default function App() {
   // Dynamic SEO per route
   useEffect(() => {
     const localized = connectedBlogUrl ? articles : getLocalizedArticles(lang, articles);
+    let pageMeta: { contentCategory?: string; contentId?: string; toolName?: string } | undefined;
+
     if (route.view === 'home') applySeoForHome(lang);
     else if (route.view === 'article') {
       const found = findArticleBySlug(route.slug, localized);
-      if (found) applySeoForArticle(found, lang);
-      else applySeoForNotFound(lang);
+      if (found) {
+        applySeoForArticle(found, lang);
+        pageMeta = { contentCategory: found.category, contentId: found.slug };
+      } else applySeoForNotFound(lang);
     } else if (route.view === 'category') {
       const cat = getCategoryBySlug(route.slug);
-      if (cat) applySeoForCategory(cat, lang);
-      else applySeoForNotFound(lang);
-    } else if (route.view === 'tools') applySeoForTools(route.toolId, lang);
-    else if (route.view === 'policy') applySeoForPolicy(route.pageId, lang);
-    else if (route.view === 'blogger-hub') applySeoForBloggerHub(lang);
+      if (cat) {
+        applySeoForCategory(cat, lang);
+        pageMeta = { contentCategory: cat.slug, contentId: cat.slug };
+      } else applySeoForNotFound(lang);
+    } else if (route.view === 'tools') {
+      const activeToolId = route.toolId || 'word-counter';
+      applySeoForTools(route.toolId, lang);
+      pageMeta = { contentCategory: 'tools_hub', contentId: activeToolId, toolName: activeToolId };
+    } else if (route.view === 'policy') {
+      applySeoForPolicy(route.pageId, lang);
+      pageMeta = { contentCategory: 'policy', contentId: route.pageId };
+    } else if (route.view === 'blogger-hub') applySeoForBloggerHub(lang);
     else if (route.view === 'ai-center') applySeoForAICenter(lang);
     else if (route.view === 'news-center') applySeoForNewsCenter(lang);
     else if (route.view === 'briefing') applySeoForBriefing(lang);
     else if (route.view === 'trend-battle') applySeoForTrendBattle(lang);
     else if (route.view === 'whats-new') applySeoForWhatsNew(lang);
-    else if (route.view === 'careers') applySeoForCareers(route.tab, lang);
-    else if (route.view === 'not-found') applySeoForNotFound(lang);
+    else if (route.view === 'careers') {
+      applySeoForCareers(route.tab, lang);
+      const careerTool = route.tab === 'tools' ? route.toolId || 'resume-builder' : undefined;
+      pageMeta = {
+        contentCategory: `careers_${route.tab}`,
+        contentId: careerTool || route.tab,
+        ...(careerTool ? { toolName: careerTool } : {}),
+      };
+    } else if (route.view === 'not-found') applySeoForNotFound(lang);
 
-    trackSpaPageView(route.view, lang);
+    trackSpaPageView(route.view, lang, pageMeta);
   }, [route, articles, connectedBlogUrl, lang, localeVersion]);
 
   const briefingAbortRef = useRef<AbortController | null>(null);
@@ -679,7 +705,7 @@ export default function App() {
     }
   };
 
-  // Visitor Activity Handlers (What's New Since Your Last Visit)
+  // Visitor Activity Handlers (What's New Since Your Last Visit & Reader Intelligence)
   const handleMarkRead = useCallback(
     (item: {
       id: string;
@@ -691,7 +717,7 @@ export default function App() {
     }) => {
       const nowIso = new Date().toISOString();
       setVisitorState((prev) => {
-        const next: VisitorActivityState = {
+        const updatedBase: VisitorActivityState = {
           ...prev,
           readMap: { ...prev.readMap, [item.id]: nowIso },
           readingHistory: [
@@ -707,8 +733,12 @@ export default function App() {
             ...prev.readingHistory.filter((h) => h.id !== item.id),
           ].slice(0, 40),
         };
-        saveVisitorActivity(next);
-        return next;
+        return recordDailyReadActivity(updatedBase, {
+          storyId: item.id,
+          category: item.category,
+          isInternalSlug: item.isInternalSlug,
+          estimatedMinutes: item.isInternalSlug ? 6 : 3,
+        });
       });
     },
     []
@@ -726,9 +756,18 @@ export default function App() {
     }) => {
       const nowIso = new Date().toISOString();
       setVisitorState((prev) => {
-        const exists = prev.savedItems.some((s) => s.id === item.id);
+        const exists = prev.savedItems.some((s) => s.id === item.id || (item.isInternalSlug && s.isInternalSlug === item.isInternalSlug));
+        trackReaderInteraction({
+          action: exists ? 'unsave_article' : 'save_article',
+          contentCategory: item.category,
+          contentId: item.isInternalSlug || item.id,
+          lang,
+          location: route.view,
+        });
         const savedItems = exists
-          ? prev.savedItems.filter((s) => s.id !== item.id)
+          ? prev.savedItems.filter(
+              (s) => s.id !== item.id && !(item.isInternalSlug && s.isInternalSlug === item.isInternalSlug)
+            )
           : [
               {
                 id: item.id,
@@ -747,7 +786,55 @@ export default function App() {
         return next;
       });
     },
+    [lang, route.view]
+  );
+
+  const handleUpdateArticleProgress = useCallback(
+    (slug: string, category: CategorySlug, scrollPct: number) => {
+      setVisitorState((prev) => upsertArticleProgress(prev, slug, category, scrollPct));
+    },
     []
+  );
+
+  const handleToggleFollowCategory = useCallback(
+    (category: CategorySlug) => {
+      setVisitorState((prev) => {
+        const wasFollowing = prev.followedCategories.includes(category);
+        trackReaderInteraction({
+          action: wasFollowing ? 'unfollow_topic' : 'follow_topic',
+          contentCategory: category,
+          contentId: category,
+          lang,
+          location: route.view,
+        });
+        return toggleFollowedCategory(prev, category);
+      });
+    },
+    [lang, route.view]
+  );
+
+  const handleUpdateReaderPrefs = useCallback(
+    (patch: Partial<ReaderPreferences>) => {
+      trackReaderInteraction({
+        action: 'update_reader_prefs',
+        lang,
+        location: route.view,
+      });
+      setVisitorState((prev) => updateReaderPreferences(prev, patch));
+    },
+    [lang, route.view]
+  );
+
+  const handleUpdateReadingGoal = useCallback(
+    (patch: Partial<ReadingGoalConfig>) => {
+      trackReaderInteraction({
+        action: 'update_reading_goal',
+        lang,
+        location: route.view,
+      });
+      setVisitorState((prev) => updateReadingGoal(prev, patch));
+    },
+    [lang, route.view]
   );
 
   const handleUpdateVisitCheckpoint = useCallback(() => {
@@ -889,6 +976,7 @@ export default function App() {
             visitorState={visitorState}
             onMarkRead={handleMarkRead}
             onToggleSave={handleToggleSave}
+            onToggleFollowCategory={handleToggleFollowCategory}
             onClearLocalHistory={handleClearLocalHistory}
             onUpdateVisitCheckpoint={handleUpdateVisitCheckpoint}
             onNavigate={navigate}
@@ -939,6 +1027,7 @@ export default function App() {
               useUtc={useUtc}
               onMarkRead={handleMarkRead}
               onToggleSave={handleToggleSave}
+              onToggleFollowCategory={handleToggleFollowCategory}
               onClearLocalHistory={handleClearLocalHistory}
               onUpdateVisitCheckpoint={handleUpdateVisitCheckpoint}
               onNavigate={navigate}
@@ -995,9 +1084,14 @@ export default function App() {
           <ArticlePage
             article={activeArticle}
             allArticles={publicArticles}
+            visitorState={visitorState}
             isSaved={visitorState.savedItems.some(
               (item) => item.id === activeArticle.id || item.isInternalSlug === activeArticle.slug
             )}
+            onMarkRead={handleMarkRead}
+            onUpdateProgress={handleUpdateArticleProgress}
+            onToggleFollowCategory={handleToggleFollowCategory}
+            onUpdateReaderPrefs={handleUpdateReaderPrefs}
             onToggleSave={(art) =>
               handleToggleSave({
                 id: art.id,
@@ -1065,6 +1159,19 @@ export default function App() {
           <CategoryPage
             slug={route.slug}
             articles={publicArticles}
+            visitorState={visitorState}
+            onToggleFollowCategory={handleToggleFollowCategory}
+            onToggleSave={(art) =>
+              handleToggleSave({
+                id: art.id,
+                title: art.title,
+                category: art.categoryName,
+                publisher: art.authorName,
+                url: routeToUrl({ view: 'article', slug: art.slug }, lang),
+                publishedAt: art.publishedAt,
+                isInternalSlug: art.slug,
+              })
+            }
             onNavigate={navigate}
           />
         )}
@@ -1085,6 +1192,11 @@ export default function App() {
             feedLoading={feedLoading}
             feedError={feedError}
             drafts={drafts}
+            visitorState={visitorState}
+            articles={publicArticles}
+            onUpdateReadingGoal={handleUpdateReadingGoal}
+            onToggleFollowCategory={handleToggleFollowCategory}
+            onClearLocalHistory={handleClearLocalHistory}
             onApproveDraft={handleApproveDraft}
             onRemoveDraft={handleRemoveDraft}
             onConnectBlog={handleConnectBlog}

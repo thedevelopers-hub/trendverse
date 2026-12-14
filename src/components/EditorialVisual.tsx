@@ -1,38 +1,57 @@
-import React, { useState } from 'react';
-import { CategoryInfo } from '../types/editorial';
+import React, { useEffect, useState } from 'react';
+import { ArticleFeaturedImage, CategoryInfo } from '../types/editorial';
 
 interface EditorialVisualProps {
   motif: CategoryInfo['visualMotif'];
   imageUrl?: string;
+  featuredImage?: ArticleFeaturedImage;
   alt: string;
   aspectClass?: string;
+  sizes?: string;
   priority?: boolean;
 }
 
 export const EditorialVisual: React.FC<EditorialVisualProps> = ({
   motif,
   imageUrl,
+  featuredImage,
   alt,
   aspectClass = 'aspect-[16/10]',
+  sizes = '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 800px',
   priority = false,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
-  if (imageUrl && !imgFailed) {
+  const primarySrc = featuredImage?.png1600 || imageUrl;
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [primarySrc]);
+
+  if (primarySrc && !imgFailed) {
     return (
       <div className={`relative w-full overflow-hidden bg-navy-900 ${aspectClass}`}>
-        <img
-          src={imageUrl}
-          alt={alt}
-          width={800}
-          height={500}
-          loading={priority ? 'eager' : 'lazy'}
-          decoding="async"
-          fetchPriority={priority ? 'high' : 'low'}
-          referrerPolicy="no-referrer"
-          onError={() => setImgFailed(true)}
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-        />
+        <picture className="block h-full w-full">
+          {featuredImage && (
+            <source
+              type="image/webp"
+              srcSet={`${featuredImage.webp800} 800w, ${featuredImage.webp1600} 1600w`}
+              sizes={sizes}
+            />
+          )}
+          <img
+            src={primarySrc}
+            alt={alt}
+            width={featuredImage?.width ?? 1600}
+            height={featuredImage?.height ?? 900}
+            loading={priority ? 'eager' : 'lazy'}
+            decoding="async"
+            fetchPriority={priority ? 'high' : 'low'}
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+          />
+        </picture>
       </div>
     );
   }

@@ -64,6 +64,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   const inputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const lastTrackedSearchKeyRef = useRef<string>('');
 
   useEffect(() => {
     if (isOpen) {
@@ -71,6 +72,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       window.setTimeout(() => inputRef.current?.focus(), 40);
     } else {
       setQuery('');
+      lastTrackedSearchKeyRef.current = '';
       previousFocusRef.current?.focus?.();
       previousFocusRef.current = null;
     }
@@ -170,6 +172,36 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     );
   }, [localizedUtilities, normalized, scopeFilter]);
 
+  const totalMatches =
+    matchingNews.length +
+    matchingArticles.length +
+    matchingTrends.length +
+    matchingAiTools.length +
+    matchingUtilities.length;
+
+  const emitSearchOnce = (rawTerm: string) => {
+    const clean = rawTerm.trim();
+    if (clean.length < 2) return;
+    const dedupKey = `${lang}:${scopeFilter}:${dateFilter}:${clean.toLowerCase()}`;
+    if (dedupKey === lastTrackedSearchKeyRef.current) return;
+    lastTrackedSearchKeyRef.current = dedupKey;
+    trackSearch({
+      scopeFilter,
+      queryLength: clean.length,
+      dateFilter,
+      resultsCount: totalMatches,
+      lang,
+    });
+  };
+
+  useEffect(() => {
+    if (!isOpen || normalized.length < 2) return;
+    const timer = window.setTimeout(() => {
+      emitSearchOnce(query);
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, normalized, scopeFilter, dateFilter, totalMatches, lang]);
+
   if (!isOpen) return null;
 
   return (
@@ -188,13 +220,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           onSubmit={(e) => {
             e.preventDefault();
             recordSearch(query);
-            if (query.trim().length >= 2) {
-              trackSearch({
-                scopeFilter,
-                queryLength: query.trim().length,
-                dateFilter,
-              });
-            }
+            emitSearchOnce(query);
           }}
           className="flex items-center gap-3 border-b border-slate-200 px-4 py-3.5"
         >
@@ -323,15 +349,20 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     rel="noopener noreferrer"
                     onClick={() => {
                       recordSearch(query);
+                      emitSearchOnce(query);
                       trackSearchResultClick({
                         resultType: 'news',
                         resultId: item.publisher,
                         scopeFilter,
+                        contentCategory: item.category,
+                        lang,
                       });
                       trackOutboundSourceClick({
                         publisher: item.publisher,
                         destinationUrl: item.url,
                         location: 'search_modal_news',
+                        contentCategory: item.category,
+                        lang,
                       });
                     }}
                     className="flex items-start justify-between gap-4 py-2.5 px-2 rounded-lg hover:bg-slate-50"
@@ -363,10 +394,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     type="button"
                     onClick={() => {
                       recordSearch(query);
+                      emitSearchOnce(query);
                       trackSearchResultClick({
                         resultType: 'article',
                         resultId: article.slug,
                         scopeFilter,
+                        contentCategory: article.category,
+                        lang,
                       });
                       onNavigate({ view: 'article', slug: article.slug });
                       onClose();
@@ -403,15 +437,20 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     rel="noopener noreferrer"
                     onClick={() => {
                       recordSearch(query);
+                      emitSearchOnce(query);
                       trackSearchResultClick({
                         resultType: 'trend',
                         resultId: tr.category,
                         scopeFilter,
+                        contentCategory: tr.category,
+                        lang,
                       });
                       trackOutboundSourceClick({
                         publisher: 'Google Trends',
                         destinationUrl: tr.trendsExploreUrl,
                         location: 'search_modal_trends',
+                        contentCategory: tr.category,
+                        lang,
                       });
                     }}
                     className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs hover:border-blue-500"
@@ -444,15 +483,21 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         rel="noopener noreferrer"
                         onClick={() => {
                           recordSearch(query);
+                          emitSearchOnce(query);
                           trackSearchResultClick({
                             resultType: 'ai-tool',
                             resultId: tool.id,
                             scopeFilter,
+                            contentCategory: tool.category,
+                            toolName: tool.id,
+                            lang,
                           });
                           trackOutboundSourceClick({
                             publisher: tool.name,
                             destinationUrl: tool.officialUrl,
                             location: 'search_modal_ai_tools',
+                            contentCategory: tool.category,
+                            lang,
                           });
                         }}
                         className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-800 hover:border-blue-500"
@@ -479,10 +524,14 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         type="button"
                         onClick={() => {
                           recordSearch(query);
+                          emitSearchOnce(query);
                           trackSearchResultClick({
                             resultType: 'utility',
                             resultId: tool.id,
                             scopeFilter,
+                            contentCategory: 'tools_hub',
+                            toolName: tool.id,
+                            lang,
                           });
                           onNavigate({ view: 'tools', toolId: tool.id });
                           onClose();

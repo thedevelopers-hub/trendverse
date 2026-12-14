@@ -4,6 +4,7 @@ import { TrendGeoCode, TrendsResponse } from '../../server/types';
 import { pickLang, useI18n } from '../i18n/index';
 import { LanguageCode } from '../i18n/types';
 import { formatPublicationTimestamp, formatRelativeTime } from '../utils/timeFormat';
+import { trackOutboundSourceClick } from '../utils/thirdPartyScripts';
 
 interface TrendsRadarProps {
   data: TrendsResponse | null;
@@ -143,6 +144,14 @@ export const TrendsRadar: React.FC<TrendsRadarProps> = ({
               href={data.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() =>
+                trackOutboundSourceClick({
+                  publisher: data.sourceName,
+                  destinationUrl: data.sourceUrl,
+                  location: 'trends_radar_source',
+                  lang,
+                })
+              }
               className="inline-flex items-center gap-1 text-blue-400 hover:underline shrink-0"
             >
               <span>{t.common.sourceLabel}: {data.sourceName}</span>
@@ -190,6 +199,15 @@ export const TrendsRadar: React.FC<TrendsRadarProps> = ({
                       href={trend.trendsExploreUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackOutboundSourceClick({
+                          publisher: 'Google Trends',
+                          destinationUrl: trend.trendsExploreUrl,
+                          location: 'trends_radar_topic',
+                          contentCategory: trend.category,
+                          lang,
+                        })
+                      }
                       className="hover:text-blue-400 transition-colors"
                     >
                       {trend.query}
@@ -211,6 +229,15 @@ export const TrendsRadar: React.FC<TrendsRadarProps> = ({
                       href={trend.relatedArticles[0].url}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackOutboundSourceClick({
+                          publisher: trend.relatedArticles[0].source,
+                          destinationUrl: trend.relatedArticles[0].url,
+                          location: 'trends_radar_article',
+                          contentCategory: trend.category,
+                          lang,
+                        })
+                      }
                       className="mt-3 block text-xs leading-relaxed text-slate-300 hover:text-white line-clamp-2 border-t border-white/10 pt-3"
                     >
                       <span className="text-slate-400">
@@ -231,6 +258,15 @@ export const TrendsRadar: React.FC<TrendsRadarProps> = ({
                     href={trend.trendsExploreUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() =>
+                      trackOutboundSourceClick({
+                        publisher: 'Google Trends',
+                        destinationUrl: trend.trendsExploreUrl,
+                        location: 'trends_radar_explore',
+                        contentCategory: trend.category,
+                        lang,
+                      })
+                    }
                     aria-label={`${pickLang(lang, 'Explore', 'देखें', 'पहा')} ${trend.query}`}
                     className="inline-flex items-center gap-1 font-medium text-blue-400 hover:text-blue-300 shrink-0"
                   >

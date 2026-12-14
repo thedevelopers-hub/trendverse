@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, RotateCcw } from 'lucide-react';
 import { AppRoute, ToolId } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
@@ -70,6 +70,12 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
   onNavigate,
 }) => {
   const { lang, t } = useI18n();
+  const interactedToolsRef = useRef<Set<ToolId>>(new Set());
+  const markToolInteracted = (toolId: ToolId) => {
+    if (interactedToolsRef.current.has(toolId)) return;
+    interactedToolsRef.current.add(toolId);
+    trackToolUsage({ toolName: toolId, action: 'calculate_input', location: 'tools_hub', lang });
+  };
 
   // 1. Word Counter State
   const [wordText, setWordText] = useState(
@@ -577,7 +583,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                 <textarea
                   rows={8}
                   value={wordText}
-                  onChange={(e) => setWordText(e.target.value)}
+                  onChange={(e) => {
+                    markToolInteracted('word-counter');
+                    setWordText(e.target.value);
+                  }}
                   aria-label={t.tools.wordCounter.inputLabel}
                   placeholder={t.tools.wordCounter.placeholder}
                   className="w-full rounded-lg border border-slate-300 p-4 text-sm leading-relaxed text-slate-900 focus:border-blue-600 focus:outline-none"
@@ -634,7 +643,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       <input
                         type="number"
                         value={pctA}
-                        onChange={(e) => setPctA(e.target.value)}
+                        onChange={(e) => {
+                          markToolInteracted('percentage-calculator');
+                          setPctA(e.target.value);
+                        }}
                         aria-label="Percentage value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
@@ -642,7 +654,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       <input
                         type="number"
                         value={pctB}
-                        onChange={(e) => setPctB(e.target.value)}
+                        onChange={(e) => {
+                          markToolInteracted('percentage-calculator');
+                          setPctB(e.target.value);
+                        }}
                         aria-label="Base number"
                         className="w-32 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
@@ -661,7 +676,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       <input
                         type="number"
                         value={partVal}
-                        onChange={(e) => setPartVal(e.target.value)}
+                        onChange={(e) => {
+                          markToolInteracted('percentage-calculator');
+                          setPartVal(e.target.value);
+                        }}
                         aria-label="Part value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
@@ -669,7 +687,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       <input
                         type="number"
                         value={wholeVal}
-                        onChange={(e) => setWholeVal(e.target.value)}
+                        onChange={(e) => {
+                          markToolInteracted('percentage-calculator');
+                          setWholeVal(e.target.value);
+                        }}
                         aria-label="Whole value"
                         className="w-32 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
@@ -688,7 +709,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       <input
                         type="number"
                         value={fromVal}
-                        onChange={(e) => setFromVal(e.target.value)}
+                        onChange={(e) => {
+                          markToolInteracted('percentage-calculator');
+                          setFromVal(e.target.value);
+                        }}
                         aria-label="Initial value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
@@ -696,7 +720,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       <input
                         type="number"
                         value={toVal}
-                        onChange={(e) => setToVal(e.target.value)}
+                        onChange={(e) => {
+                          markToolInteracted('percentage-calculator');
+                          setToVal(e.target.value);
+                        }}
                         aria-label="New value"
                         className="w-28 rounded-lg border border-slate-300 px-3 py-2 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                       />
@@ -726,7 +753,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       id="dob-input"
                       type="date"
                       value={birthDate}
-                      onChange={(e) => setBirthDate(e.target.value)}
+                      onChange={(e) => {
+                        markToolInteracted('age-calculator');
+                        setBirthDate(e.target.value);
+                      }}
                       className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                     />
                   </div>
@@ -738,7 +768,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       id="ref-date-input"
                       type="date"
                       value={targetDate}
-                      onChange={(e) => setTargetDate(e.target.value)}
+                      onChange={(e) => {
+                        markToolInteracted('age-calculator');
+                        setTargetDate(e.target.value);
+                      }}
                       className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                     />
                   </div>
@@ -824,13 +857,19 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                       id="unit-value"
                       type="number"
                       value={unitInput}
-                      onChange={(e) => setUnitInput(e.target.value)}
+                      onChange={(e) => {
+                        markToolInteracted('unit-converter');
+                        setUnitInput(e.target.value);
+                      }}
                       className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono-tabular text-sm focus:border-blue-600 focus:outline-none"
                     />
                     <select
                       aria-label={t.tools.unitConverter.fromLabel}
                       value={unitFrom}
-                      onChange={(e) => setUnitFrom(e.target.value)}
+                      onChange={(e) => {
+                        markToolInteracted('unit-converter');
+                        setUnitFrom(e.target.value);
+                      }}
                       className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
                     >
                       {unitOptions.map((opt) => (
@@ -890,7 +929,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                 <textarea
                   rows={6}
                   value={caseInput}
-                  onChange={(e) => setCaseInput(e.target.value)}
+                  onChange={(e) => {
+                    markToolInteracted('text-case-converter');
+                    setCaseInput(e.target.value);
+                  }}
                   aria-label={t.tools.textCase.inputLabel}
                   placeholder={t.tools.textCase.placeholder}
                   className="w-full rounded-lg border border-slate-300 p-4 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
@@ -944,7 +986,10 @@ export const ToolsHub: React.FC<ToolsHubProps> = ({
                 <textarea
                   rows={6}
                   value={charText}
-                  onChange={(e) => setCharText(e.target.value)}
+                  onChange={(e) => {
+                    markToolInteracted('character-counter');
+                    setCharText(e.target.value);
+                  }}
                   aria-label={t.tools.charCounter.inputLabel}
                   placeholder={t.tools.charCounter.placeholder}
                   className="w-full rounded-lg border border-slate-300 p-4 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"

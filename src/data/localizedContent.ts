@@ -97,6 +97,7 @@ export function getLocalizedArticle(article: Article, lang: LanguageCode): Artic
     authorRole: override.authorRole,
     reviewedBy: override.reviewedBy,
     correctionNote: override.correctionNote,
+    editorialOrigin: article.isLiveBloggerPost ? article.editorialOrigin : 'localized-adaptation',
     imageAlt: override.imageAlt,
     imageCaption: override.imageCaption,
     editorialContext: override.editorialContext,

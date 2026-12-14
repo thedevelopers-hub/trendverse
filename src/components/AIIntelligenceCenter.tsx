@@ -11,6 +11,7 @@ import { pickLang, useI18n } from '../i18n/index';
 import { LanguageCode } from '../i18n/types';
 import { formatPublicationTimestamp } from '../utils/timeFormat';
 import { routeToUrl } from '../utils/routes';
+import { trackOutboundSourceClick } from '../utils/thirdPartyScripts';
 
 interface AIIntelligenceCenterProps {
   mode?: 'section' | 'page';
@@ -156,7 +157,21 @@ export const AIIntelligenceCenter: React.FC<AIIntelligenceCenterProps> = ({
                         <span>{item.category}</span>
                       </div>
                       <h3 className="font-display text-lg font-semibold text-slate-900 leading-snug">
-                        <a href={item.url} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600">
+                        <a
+                          href={item.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() =>
+                            trackOutboundSourceClick({
+                              publisher: item.publisher,
+                              destinationUrl: item.url,
+                              location: 'ai_center_news',
+                              contentCategory: 'technology-ai',
+                              lang,
+                            })
+                          }
+                          className="hover:text-blue-600"
+                        >
                           {item.title}
                         </a>
                       </h3>
@@ -170,6 +185,15 @@ export const AIIntelligenceCenter: React.FC<AIIntelligenceCenterProps> = ({
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          trackOutboundSourceClick({
+                            publisher: item.publisher,
+                            destinationUrl: item.url,
+                            location: 'ai_center_news_source',
+                            contentCategory: 'technology-ai',
+                            lang,
+                          })
+                        }
                         aria-label={`${t.common.sourceLabel}: ${item.title}`}
                         className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700"
                       >
@@ -238,6 +262,15 @@ export const AIIntelligenceCenter: React.FC<AIIntelligenceCenterProps> = ({
                       href={tool.officialUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackOutboundSourceClick({
+                          publisher: tool.provider,
+                          destinationUrl: tool.officialUrl,
+                          location: 'ai_center_directory',
+                          contentCategory: 'technology-ai',
+                          lang,
+                        })
+                      }
                       aria-label={`${t.aiCenter.visitOfficial}: ${tool.name}`}
                       className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
                     >
@@ -278,6 +311,15 @@ export const AIIntelligenceCenter: React.FC<AIIntelligenceCenterProps> = ({
                         href={row.officialUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          trackOutboundSourceClick({
+                            publisher: row.provider,
+                            destinationUrl: row.officialUrl,
+                            location: 'ai_center_model_docs',
+                            contentCategory: 'technology-ai',
+                            lang,
+                          })
+                        }
                         aria-label={`${t.aiCenter.documentation}: ${row.modelName}`}
                         className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
                       >
@@ -290,6 +332,15 @@ export const AIIntelligenceCenter: React.FC<AIIntelligenceCenterProps> = ({
                         href={row.pricingUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() =>
+                          trackOutboundSourceClick({
+                            publisher: row.provider,
+                            destinationUrl: row.pricingUrl,
+                            location: 'ai_center_model_pricing',
+                            contentCategory: 'technology-ai',
+                            lang,
+                          })
+                        }
                         aria-label={`${t.aiCenter.pricing}: ${row.modelName}`}
                         className="inline-flex items-center gap-1 font-medium text-blue-600 hover:underline"
                       >

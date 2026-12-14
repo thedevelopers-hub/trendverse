@@ -78,6 +78,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpen
 
   const handleLanguageChange = (nextLang: LanguageCode) => {
     setMobileMenuOpen(false);
+    if (nextLang === lang) return;
     trackLanguageSelect({ nextLang, previousLang: lang, location: 'header' });
     onSwitchLanguage(nextLang);
   };

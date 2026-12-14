@@ -17,7 +17,7 @@ import {
   TrendGeoCode,
   TrendsResponse,
 } from '../../server/types';
-import { AppRoute, Article, EditorialDraft, ToolId } from '../types/editorial';
+import { AppRoute, Article, CategorySlug, EditorialDraft, ToolId } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
 import {
   trackCategoryClick,
@@ -108,6 +108,7 @@ interface HomePageProps {
     publishedAt: string;
     isInternalSlug?: string;
   }) => void;
+  onToggleFollowCategory?: (category: CategorySlug) => void;
   onClearLocalHistory: () => void;
   onUpdateVisitCheckpoint: () => void;
   onNavigate: (route: AppRoute) => void;
@@ -155,6 +156,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   visitorState,
   onMarkRead,
   onToggleSave,
+  onToggleFollowCategory,
   onClearLocalHistory,
   onUpdateVisitCheckpoint,
   onNavigate,
@@ -347,7 +349,9 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <EditorialVisual
                     motif={heroArticle.visualMotif}
                     imageUrl={heroArticle.imageUrl}
+                    featuredImage={heroArticle.featuredImage}
                     alt={heroArticle.imageAlt}
+                    sizes="(max-width: 1024px) 100vw, 400px"
                     aspectClass="aspect-[16/10] lg:h-full"
                     priority
                   />
@@ -478,6 +482,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           useUtc={useUtc}
           onMarkRead={onMarkRead}
           onToggleSave={onToggleSave}
+          onToggleFollowCategory={onToggleFollowCategory}
           onClearLocalHistory={onClearLocalHistory}
           onUpdateVisitCheckpoint={onUpdateVisitCheckpoint}
           onNavigate={onNavigate}
@@ -701,31 +706,43 @@ export const HomePage: React.FC<HomePageProps> = ({
             </h2>
             <p className="text-sm text-slate-600 mb-6">{t.home.editorialDesksSubtitle}</p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {localizedCategories.map((cat) => (
-                <a
-                  key={cat.slug}
-                  href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
-                  onClick={(e) => {
-                    trackCategoryClick({
-                      categorySlug: cat.slug,
-                      location: 'home_editorial_desks',
-                      lang,
-                    });
-                    handleSpaNav(e, { view: 'category', slug: cat.slug });
-                  }}
-                  className="group block rounded-xl border border-slate-200 bg-white p-5 text-left hover:border-blue-500 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-display text-lg font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
-                      {cat.name}
-                    </h3>
-                    <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" aria-hidden="true" />
-                  </div>
-                  <p className="mt-2 text-xs leading-relaxed text-slate-600">
-                    {cat.shortDescription}
-                  </p>
-                </a>
-              ))}
+              {localizedCategories.map((cat) => {
+                const isFollowed = visitorState.followedCategories.includes(cat.slug);
+                return (
+                  <a
+                    key={cat.slug}
+                    href={routeToUrl({ view: 'category', slug: cat.slug }, lang)}
+                    onClick={(e) => {
+                      trackCategoryClick({
+                        categorySlug: cat.slug,
+                        location: 'home_editorial_desks',
+                        lang,
+                      });
+                      handleSpaNav(e, { view: 'category', slug: cat.slug });
+                    }}
+                    className={`group block rounded-xl border bg-white p-5 text-left hover:border-blue-500 transition-colors cursor-pointer ${
+                      isFollowed ? 'border-blue-400' : 'border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-lg font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+                        {cat.name}
+                      </h3>
+                      <div className="flex items-center gap-2">
+                        {isFollowed && (
+                          <span className="text-[11px] font-semibold text-blue-600">
+                            {pickLang(lang, 'Following', 'अनुसरित', 'फॉलो केले')}
+                          </span>
+                        )}
+                        <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600" aria-hidden="true" />
+                      </div>
+                    </div>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-600">
+                      {cat.shortDescription}
+                    </p>
+                  </a>
+                );
+              })}
             </div>
           </div>
 

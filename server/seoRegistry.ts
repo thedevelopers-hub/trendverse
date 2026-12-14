@@ -76,6 +76,9 @@ export interface RouteSeoData {
   robots: string;
   ogType: 'website' | 'article';
   imageUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageAlt?: string;
   author: string;
   publishedTime?: string;
   modifiedTime?: string;
@@ -256,6 +259,12 @@ export function resolveSiteOrigin(env: Record<string, string | undefined> = proc
     }
   }
   return DEFAULT_PRODUCTION_ORIGIN;
+}
+
+function resolveAbsoluteImageUrl(origin: string, imageUrl?: string): string {
+  if (!imageUrl) return `${origin}/og-image.png`;
+  if (/^https?:\/\//i.test(imageUrl)) return imageUrl;
+  return `${origin}${imageUrl.startsWith('/') ? '' : '/'}${imageUrl}`;
 }
 
 function buildHreflangAlternates(origin: string, basePath: string): HreflangAlternate[] {
@@ -512,7 +521,14 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
   const title = article.seoTitle || `${article.title} — TRENDVERSE`;
   const description = truncateWordBoundary(article.seoDescription || article.summary, 158);
   const wordCount = computeArticleWordCount(article);
-  const resolvedImage = article.imageUrl || `${origin}/og-image.png`;
+  const resolvedImage = resolveAbsoluteImageUrl(
+    origin,
+    article.featuredImage?.png1600 || article.imageUrl
+  );
+  const imageWidth =
+    article.featuredImage?.width ?? (resolvedImage.endsWith('/og-image.png') ? 1200 : 1600);
+  const imageHeight =
+    article.featuredImage?.height ?? (resolvedImage.endsWith('/og-image.png') ? 630 : 900);
 
   const sectionsHtml = article.sections
     .map(
@@ -589,6 +605,9 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
     robots: isDraft ? 'noindex, follow' : 'index, follow, max-image-preview:large',
     ogType: 'article',
     imageUrl: resolvedImage,
+    imageWidth,
+    imageHeight,
+    imageAlt: article.imageAlt,
     author: article.authorName || FOUNDER_BRAND_IDENTITY.founderName,
     publishedTime: article.publishedAt,
     modifiedTime: article.updatedAt,
@@ -604,7 +623,15 @@ function buildArticleSeo(baseArticle: Article, origin: string, lang: LanguageCod
           headline: article.title,
           description,
           url: canonicalUrl,
-          image: [resolvedImage],
+          image: [
+            {
+              '@type': 'ImageObject',
+              url: resolvedImage,
+              width: imageWidth,
+              height: imageHeight,
+              caption: article.imageCaption || article.imageAlt,
+            },
+          ],
           datePublished: article.publishedAt,
           dateModified: article.updatedAt,
           inLanguage: lang,
@@ -1492,14 +1519,18 @@ export function generateRobotsTxt(
 
 User-agent: *
 Allow: /
+Allow: /hi
+Allow: /mr
 Allow: /search/label/
-Allow: /hi/
-Allow: /mr/
+Allow: /hi/search/label/
+Allow: /mr/search/label/
 Disallow: /api/
 Disallow: /*?q=
 Disallow: /*?query=
 Disallow: /*?s=
 Disallow: /search?
+Disallow: /hi/search?
+Disallow: /mr/search?
 
 Sitemap: ${origin}/sitemap.xml
 `;
@@ -1581,7 +1612,20 @@ export function injectSeoIntoHtml(
         .join('\n')
     : '';
 
-  const ogImageUrl = seo.imageUrl || `${origin}/og-image.png`;
+  const ogImageUrl = resolveAbsoluteImageUrl(origin, seo.imageUrl);
+  const isDefaultOgImage = ogImageUrl.endsWith('/og-image.png');
+  const resolvedOgWidth = seo.imageWidth ?? (isDefaultOgImage ? 1200 : undefined);
+  const resolvedOgHeight = seo.imageHeight ?? (isDefaultOgImage ? 630 : undefined);
+  const ogImageDimensions =
+    resolvedOgWidth && resolvedOgHeight
+      ? `\n    <meta property="og:image:width" content="${resolvedOgWidth}" />\n    <meta property="og:image:height" content="${resolvedOgHeight}" />`
+      : '';
+  const ogImageAltTag = seo.imageAlt
+    ? `\n    <meta property="og:image:alt" content="${escapeHtml(seo.imageAlt)}" />`
+    : '';
+  const twitterImageAltTag = seo.imageAlt
+    ? `\n    <meta name="twitter:image:alt" content="${escapeHtml(seo.imageAlt)}" />`
+    : '';
   const ogUrl = seo.canonicalUrl || `${origin}${pathname === '/' ? '/' : pathname}`;
 
   const routeMetaBlock = `
@@ -1597,12 +1641,12 @@ export function injectSeoIntoHtml(
     <meta property="og:description" content="${escapeHtml(seo.description)}" />
     <meta property="og:url" content="${escapeHtml(ogUrl)}" />
     <meta property="og:locale" content="${LANGUAGE_META[seo.lang].ogLocale}" />${ogLocaleAlternateTags}
-    <meta property="og:image" content="${escapeHtml(ogImageUrl)}" />
+    <meta property="og:image" content="${escapeHtml(ogImageUrl)}" />${ogImageDimensions}${ogImageAltTag}
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHtml(seo.title)}" />
     <meta name="twitter:description" content="${escapeHtml(seo.description)}" />
     <meta name="twitter:url" content="${escapeHtml(ogUrl)}" />
-    <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />
+    <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}" />${twitterImageAltTag}
 ${articleMetaTags}${verificationTags ? `\n${verificationTags}` : ''}
     <script type="application/ld+json" id="trendverse-route-schema">${JSON.stringify(seo.jsonLd)}</script>
   `.trim();

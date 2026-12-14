@@ -1,7 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
+  BellRing,
+  BookOpen,
   Bookmark,
   BookmarkCheck,
   Check,
@@ -9,6 +12,8 @@ import {
   FileCheck2,
   Link2,
   Share2,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import { AppRoute, Article, CategorySlug } from '../types/editorial';
 import { EVERGREEN_ARTICLES, getArticleBySlug } from '../data/articles';
@@ -24,25 +29,41 @@ import {
   trackArticleView,
   trackCategoryClick,
   trackCtaClick,
+  trackLanguageSelect,
   trackOutboundSourceClick,
+  trackReaderInteraction,
+  trackRelatedArticleClick,
 } from '../utils/thirdPartyScripts';
+import {
+  DEFAULT_READER_PREFS,
+  DEFAULT_READING_GOAL,
+  ReaderPreferences,
+  VisitorActivityState,
+} from '../utils/visitorActivity';
+import {
+  getPersonalizedRecommendations,
+  getPreviousAndNextArticles,
+} from '../utils/readerRecommendations';
 import { EditorialVisual } from './EditorialVisual';
 import { AdSlot } from './AdSlot';
-import { pickLang, useI18n } from '../i18n/index';
-
-const DESK_AFFINITY: Record<CategorySlug, CategorySlug[]> = {
-  'technology-ai': ['entertainment', 'science-space', 'business-finance'],
-  world: ['business-finance', 'technology-ai', 'science-space'],
-  'business-finance': ['world', 'technology-ai', 'lifestyle'],
-  'science-space': ['technology-ai', 'world', 'lifestyle'],
-  entertainment: ['technology-ai', 'lifestyle', 'world'],
-  lifestyle: ['technology-ai', 'science-space', 'business-finance'],
-};
+import { LANGUAGE_META, LanguageCode, pickLang, SUPPORTED_LANGUAGES, useI18n } from '../i18n/index';
 
 interface ArticlePageProps {
   article: Article;
   allArticles: Article[];
+  visitorState?: VisitorActivityState;
   isSaved?: boolean;
+  onMarkRead?: (item: {
+    id: string;
+    title: string;
+    category: string;
+    publisher: string;
+    url: string;
+    isInternalSlug?: string;
+  }) => void;
+  onUpdateProgress?: (slug: string, category: CategorySlug, scrollPct: number) => void;
+  onToggleFollowCategory?: (category: CategorySlug) => void;
+  onUpdateReaderPrefs?: (patch: Partial<ReaderPreferences>) => void;
   onToggleSave?: (article: Article) => void;
   onNavigate: (route: AppRoute) => void;
 }
@@ -50,11 +71,16 @@ interface ArticlePageProps {
 export const ArticlePage: React.FC<ArticlePageProps> = ({
   article: inputArticle,
   allArticles,
+  visitorState,
   isSaved = false,
+  onMarkRead,
+  onUpdateProgress,
+  onToggleFollowCategory,
+  onUpdateReaderPrefs,
   onToggleSave,
   onNavigate,
 }) => {
-  const { lang, t } = useI18n();
+  const { lang, t, onSwitchLanguage } = useI18n();
   const localizedCategories = getLocalizedCategories(lang);
 
   const article = useMemo(() => {
@@ -76,6 +102,38 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
   }, [article, lang]);
 
   const [readProgress, setReadProgress] = useState(0);
+  const [resumeBannerPct, setResumeBannerPct] = useState<number | null>(null);
+  const recordedSlugRef = useRef<string>('');
+  const lastCommittedPctRef = useRef<number>(0);
+
+  // Sync article visit into local visitorState readingHistory cleanly once per slug load
+  useEffect(() => {
+    if (!onMarkRead) return;
+    const visitKey = `${lang}:${article.slug}`;
+    if (recordedSlugRef.current === visitKey) return;
+    recordedSlugRef.current = visitKey;
+    onMarkRead({
+      id: article.id,
+      title: article.title,
+      category: article.categoryName,
+      publisher: article.authorName,
+      url: routeToUrl({ view: 'article', slug: article.slug }, lang),
+      isInternalSlug: article.slug,
+    });
+  }, [article.id, article.slug, article.title, article.categoryName, article.authorName, lang, onMarkRead]);
+
+  // Capture initial partially-read bookmark when opening an article so reader can jump right back
+  useEffect(() => {
+    const savedPct = visitorState?.articleProgress?.[article.slug]?.scrollPct ?? 0;
+    lastCommittedPctRef.current = savedPct;
+    if (savedPct >= 12 && savedPct < 95) {
+      setResumeBannerPct(savedPct);
+    } else {
+      setResumeBannerPct(null);
+    }
+    // Only evaluate when slug changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [article.slug]);
 
   useEffect(() => {
     setReadProgress(0);
@@ -92,11 +150,27 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
       });
     };
     const timer = window.setTimeout(() => fire('read_15s'), 15000);
+    let latestPct = 0;
+
+    const commitProgress = (pct: number) => {
+      if (!onUpdateProgress || pct < 5) return;
+      if (pct >= lastCommittedPctRef.current + 5 || (pct >= 95 && lastCommittedPctRef.current < 95)) {
+        lastCommittedPctRef.current = pct;
+        onUpdateProgress(article.slug, article.category, pct);
+      }
+    };
+
+    const progressTimer = window.setInterval(() => {
+      commitProgress(latestPct);
+    }, 2000);
+
     const onScroll = () => {
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
       if (docHeight > 0) {
         const ratio = Math.min(1, Math.max(0, window.scrollY / docHeight));
-        setReadProgress(Math.round(ratio * 100));
+        const pct = Math.round(ratio * 100);
+        latestPct = pct;
+        setReadProgress(pct);
         if (ratio >= 0.6) {
           fire('scroll_60');
         }
@@ -105,44 +179,80 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
+      commitProgress(latestPct);
+      window.clearInterval(progressTimer);
       window.clearTimeout(timer);
       window.removeEventListener('scroll', onScroll);
     };
-  }, [article.slug, article.category, lang]);
+  }, [article.slug, article.category, lang, onUpdateProgress]);
 
   const [copied, setCopied] = useState(false);
   const authorProfile = getLocalizedAuthorProfile(article.authorId, lang);
 
-  // Rank related articles by same category, specific shared labels, then cross-desk topical affinity
-  const relatedArticles = useMemo(() => {
-    const specificLabels = new Set(
-      article.labels.map((l) => l.toLowerCase()).filter((l) => l !== 'open standards')
-    );
-    const allLabels = new Set(article.labels.map((l) => l.toLowerCase()));
-    const affinityOrder = DESK_AFFINITY[article.category] || [];
+  const prefs: ReaderPreferences = visitorState?.readerPrefs ?? DEFAULT_READER_PREFS;
+  const isTopicFollowed = Boolean(visitorState?.followedCategories?.includes(article.category));
 
-    return allArticles
-      .filter((candidate) => candidate.id !== article.id)
-      .map((candidate) => {
-        const localizedCandidate = getLocalizedArticle(candidate, lang);
-        const sameCategory = localizedCandidate.category === article.category ? 6 : 0;
-        const sharedSpecific = localizedCandidate.labels.filter((l) =>
-          specificLabels.has(l.toLowerCase())
-        ).length;
-        const sharedAny = localizedCandidate.labels.filter((l) =>
-          allLabels.has(l.toLowerCase())
-        ).length;
-        const affinityIdx = affinityOrder.indexOf(localizedCandidate.category);
-        const affinityScore = affinityIdx >= 0 ? 3 - affinityIdx : 0;
-        return {
-          candidate: localizedCandidate,
-          score: sameCategory + sharedSpecific * 3 + sharedAny + affinityScore,
-        };
-      })
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .map((entry) => entry.candidate);
-  }, [allArticles, article, lang]);
+  const recommendedEntries = useMemo(() => {
+    if (visitorState) {
+      return getPersonalizedRecommendations({
+        articles: allArticles,
+        visitorState,
+        lang,
+        currentArticle: article,
+        limit: 3,
+      });
+    }
+    const fallbackState: VisitorActivityState = {
+      isReturningVisitor: false,
+      firstVisitAt: '',
+      previousVisitAt: null,
+      currentVisitAt: '',
+      readMap: {},
+      savedItems: [],
+      readingHistory: [],
+      articleProgress: {},
+      followedCategories: [],
+      readerPrefs: DEFAULT_READER_PREFS,
+      readingGoal: DEFAULT_READING_GOAL,
+      dailyReadLog: [],
+    };
+    return getPersonalizedRecommendations({
+      articles: allArticles,
+      visitorState: fallbackState,
+      lang,
+      currentArticle: article,
+      limit: 3,
+    });
+  }, [allArticles, visitorState, lang, article]);
+
+  const { previous: previousArticle, next: nextArticle } = useMemo(
+    () =>
+      getPreviousAndNextArticles({
+        currentSlug: article.slug,
+        articles: allArticles,
+        lang,
+      }),
+    [article.slug, allArticles, lang]
+  );
+
+  const handleResumeScroll = () => {
+    if (!resumeBannerPct || typeof window === 'undefined' || typeof document === 'undefined') return;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    if (docHeight > 0) {
+      window.scrollTo({
+        top: Math.round((docHeight * resumeBannerPct) / 100),
+        behavior: 'smooth',
+      });
+      trackReaderInteraction({
+        action: 'resume_reading',
+        contentCategory: article.category,
+        contentId: article.slug,
+        lang,
+        location: 'article_resume_banner',
+      });
+    }
+    setResumeBannerPct(null);
+  };
 
   const handleCopyLink = async () => {
     trackCtaClick({
@@ -288,14 +398,71 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                 {article.authorRole}
                 {article.reviewedBy ? ` · ${t.article.reviewedByPrefix} ${article.reviewedBy}` : ''}
               </div>
-              <div className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-blue-700">
-                <FileCheck2 className="h-3 w-3" aria-hidden="true" />
-                <span>{statusLabel}</span>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium text-blue-700">
+                <span className="inline-flex items-center gap-1">
+                  <FileCheck2 className="h-3 w-3" aria-hidden="true" />
+                  <span>{statusLabel}</span>
+                </span>
+                <span aria-hidden="true" className="text-slate-300">·</span>
+                <span className="text-slate-600">
+                  {article.editorialOrigin === 'localized-adaptation'
+                    ? pickLang(
+                        lang,
+                        'Localized Editorial Adaptation (Sources Retained)',
+                        'हिन्दी संपादकीय रूपांतरण (मूल स्रोत सुरक्षित)',
+                        'मराठी संपादकीय रूपांतरण (मूळ स्रोत सुरक्षित)'
+                      )
+                    : pickLang(
+                        lang,
+                        'Original TRENDVERSE Explainer',
+                        'TRENDVERSE मूल विश्लेषक लेख',
+                        'TRENDVERSE मूळ सखोल लेख'
+                      )}
+                </span>
               </div>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onToggleFollowCategory && (
+              <button
+                type="button"
+                aria-pressed={isTopicFollowed}
+                onClick={() => onToggleFollowCategory(article.category)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  isTopicFollowed
+                    ? 'border-blue-600 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {isTopicFollowed ? (
+                  <>
+                    <BellRing className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                    <span>
+                      {pickLang(
+                        lang,
+                        `Following ${article.categoryName}`,
+                        `${article.categoryName} अनुसरण में`,
+                        `${article.categoryName} फॉलो केले`
+                      )}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {pickLang(
+                        lang,
+                        `Follow ${article.categoryName}`,
+                        `${article.categoryName} फ़ॉलो करें`,
+                        `${article.categoryName} फॉलो करा`
+                      )}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+
             {onToggleSave && (
               <button
                 type="button"
@@ -370,6 +537,92 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
             </a>
           </div>
         </div>
+
+        {/* Multilingual Edition Quick Bar & Non-Intrusive Continue Reading Strip */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-slate-700">
+              {pickLang(lang, 'Editions:', 'भाषा संस्करण:', 'भाषा आवृत्ती:')}
+            </span>
+            {SUPPORTED_LANGUAGES.map((code: LanguageCode) => {
+              const active = code === lang;
+              const altHref = routeToUrl({ view: 'article', slug: article.slug }, code);
+              return (
+                <a
+                  key={code}
+                  href={altHref}
+                  hrefLang={LANGUAGE_META[code].htmlLang}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    if (code !== lang) {
+                      trackLanguageSelect({
+                        nextLang: code,
+                        previousLang: lang,
+                        location: 'article_edition_bar',
+                      });
+                      onSwitchLanguage(code);
+                    }
+                  }}
+                  className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[#0b1324] text-white'
+                      : 'border border-slate-200 bg-white text-slate-700 hover:border-blue-500 hover:text-blue-700'
+                  }`}
+                >
+                  {LANGUAGE_META[code].nativeLabel}
+                </a>
+              );
+            })}
+          </div>
+
+          <a
+            href={routeToUrl({ view: 'whats-new' }, lang)}
+            onClick={(e) => handleSpaNav(e, { view: 'whats-new' })}
+            className="inline-flex items-center gap-1.5 font-medium text-blue-700 hover:underline cursor-pointer"
+          >
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>
+              {pickLang(
+                lang,
+                'Saved & Reading History',
+                'सहेजे गए व पठन इतिहास',
+                'जतन केलेले व वाचन इतिहास'
+              )}
+            </span>
+          </a>
+        </div>
+
+        {resumeBannerPct !== null && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs text-slate-800">
+            <span className="font-medium">
+              {pickLang(
+                lang,
+                `Continue reading from ${resumeBannerPct}% where you left off.`,
+                `जहाँ आपने छोड़ा था वहीं से (${resumeBannerPct}%) पढ़ना जारी रखें।`,
+                `तुम्ही जिथे थांबला होता तिथून (${resumeBannerPct}%) वाचन सुरू ठेवा.`
+              )}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResumeScroll}
+                className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-500 cursor-pointer"
+              >
+                {pickLang(lang, 'Resume', 'आगे पढ़ें', 'पुढे वाचा')}
+              </button>
+              <button
+                type="button"
+                aria-label={t.common.close}
+                onClick={() => setResumeBannerPct(null)}
+                className="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-700 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Featured Visual */}
@@ -378,8 +631,10 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           <EditorialVisual
             motif={article.visualMotif}
             imageUrl={article.imageUrl}
+            featuredImage={article.featuredImage}
             alt={article.imageAlt}
-            aspectClass="aspect-[16/8]"
+            sizes="(max-width: 768px) 100vw, 1152px"
+            aspectClass="aspect-[16/9]"
             priority
           />
         </div>
@@ -457,7 +712,101 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
         </aside>
 
         <div className="lg:col-span-8 order-2 lg:order-1">
-          <div className="max-w-prose space-y-8 text-base sm:text-[17px] leading-[1.8] text-slate-800">
+          {/* Reader Comfort Preferences Toolbar */}
+          {onUpdateReaderPrefs && (
+            <div
+              role="region"
+              aria-label={pickLang(lang, 'Reader preferences', 'पठन प्राथमिकताएँ', 'वाचन पसंती')}
+              className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700"
+            >
+              <div className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <SlidersHorizontal className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                <span>
+                  {pickLang(lang, 'Reading Comfort', 'पठन सुविधा', 'वाचन सोय')}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+                  {(
+                    [
+                      { id: 'standard', label: pickLang(lang, 'Standard', 'मानक', 'प्रमाणित') },
+                      { id: 'comfortable', label: pickLang(lang, 'Medium', 'मध्यम', 'मध्यम') },
+                      { id: 'large', label: pickLang(lang, 'Large', 'बड़ा', 'मोठे') },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={prefs.fontScale === opt.id}
+                      onClick={() => onUpdateReaderPrefs({ fontScale: opt.id })}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                        prefs.fontScale === opt.id
+                          ? 'bg-[#0b1324] text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5">
+                  {(
+                    [
+                      { id: 'crisp', label: pickLang(lang, 'Crisp', 'श्वेत', 'शुभ्र') },
+                      { id: 'warm-paper', label: pickLang(lang, 'Paper', 'पेपर', 'कागदी') },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      aria-pressed={prefs.surface === opt.id}
+                      onClick={() => onUpdateReaderPrefs({ surface: opt.id })}
+                      className={`rounded-md px-2 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                        prefs.surface === opt.id
+                          ? 'bg-[#0b1324] text-white'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  aria-pressed={prefs.lineSpacing === 'relaxed'}
+                  onClick={() =>
+                    onUpdateReaderPrefs({
+                      lineSpacing: prefs.lineSpacing === 'relaxed' ? 'balanced' : 'relaxed',
+                    })
+                  }
+                  className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                    prefs.lineSpacing === 'relaxed'
+                      ? 'border-blue-600 bg-blue-50 text-blue-700'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {pickLang(lang, 'Relaxed Spacing', 'खुला अंतराल', 'सुटसुटीत अंतर')}
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div
+            className={`max-w-prose space-y-8 text-slate-800 ${
+              prefs.fontScale === 'large'
+                ? 'text-lg sm:text-[19px]'
+                : prefs.fontScale === 'comfortable'
+                ? 'text-[17px] sm:text-[18px]'
+                : 'text-base sm:text-[17px]'
+            } ${prefs.lineSpacing === 'relaxed' ? 'leading-[1.95]' : 'leading-[1.8]'} ${
+              prefs.surface === 'warm-paper'
+                ? 'rounded-2xl border border-amber-200/70 bg-[#faf7ef] p-5 sm:p-8'
+                : ''
+            }`}
+          >
             {article.isLiveBloggerPost && article.rawHtmlBody ? (
               <div className="space-y-4">
                 <div className="rounded-lg border border-blue-200 bg-blue-50/60 px-4 py-3 text-xs text-slate-700">
@@ -576,7 +925,23 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                     <li key={item.label} className="leading-snug">
                       <a
                         href={routeToUrl(item.route, lang)}
-                        onClick={(e) => handleSpaNav(e, item.route)}
+                        onClick={(e) => {
+                          if (item.route.view === 'article') {
+                            const targetSlug = item.route.slug;
+                            const targetCat =
+                              allArticles.find((a) => a.slug === targetSlug)?.category ||
+                              article.category;
+                            trackRelatedArticleClick({
+                              targetSlug,
+                              targetCategory: targetCat,
+                              sourceSlug: article.slug,
+                              sourceCategory: article.category,
+                              lang,
+                              location: 'article_contextual',
+                            });
+                          }
+                          handleSpaNav(e, item.route);
+                        }}
                         className="font-semibold text-blue-700 hover:underline"
                       >
                         {item.label}
@@ -647,6 +1012,8 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                               publisher: src.publisher,
                               destinationUrl: src.url,
                               location: 'article_sources',
+                              contentCategory: article.category,
+                              lang,
                             })
                           }
                           className="font-medium text-blue-600 hover:underline"
@@ -680,10 +1047,75 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                 </span>
               </div>
               <p className="text-sm leading-relaxed text-slate-600">{authorProfile.bio}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                <span>
+                  <strong className="text-slate-800">
+                    {pickLang(lang, 'Format:', 'प्रकाशन स्वरूप:', 'प्रकाशन स्वरूप:')}{' '}
+                  </strong>
+                  {article.editorialOrigin === 'localized-adaptation'
+                    ? pickLang(
+                        lang,
+                        'Localized adaptation retaining primary English institutional citations',
+                        'प्राथमिक संस्थागत स्रोतों सहित हिन्दी संपादकीय रूपांतरण',
+                        'प्राथमिक संस्थात्मक संदर्भांसह मराठी संपादकीय रूपांतरण'
+                      )
+                    : pickLang(
+                        lang,
+                        'Original English TRENDVERSE explainer',
+                        'TRENDVERSE मूल संपादकीय व्याख्या',
+                        'TRENDVERSE मूळ संपादकीय विश्लेषण'
+                      )}
+                </span>
+                {article.sourceVerifiedAt && (
+                  <span>
+                    <strong className="text-slate-800">
+                      {pickLang(lang, 'Sources verified:', 'स्रोत सत्यापन:', 'स्रोत पडताळणी:')}{' '}
+                    </strong>
+                    <time dateTime={article.sourceVerifiedAt}>{article.sourceVerifiedAt}</time>
+                  </span>
+                )}
+              </div>
               {article.correctionNote && (
                 <p className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-700">
                   <strong>{t.article.revisionNoteLabel}:</strong> {article.correctionNote}
                 </p>
+              )}
+              {article.updateHistory && article.updateHistory.length > 0 && (
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs text-slate-700 space-y-1.5">
+                  <div className="font-semibold text-slate-800">
+                    {pickLang(
+                      lang,
+                      'Editorial Changelog & Review Record',
+                      'संपादकीय संशोधन एवं समीक्षा इतिहास',
+                      'संपादकीय बदल व तपासणी नोंद'
+                    )}
+                  </div>
+                  <ul className="space-y-1">
+                    {article.updateHistory.map((entry) => (
+                      <li key={`${entry.date}-${entry.summary.slice(0, 20)}`} className="leading-snug">
+                        <time dateTime={entry.date} className="font-mono-tabular font-semibold text-slate-900">
+                          {entry.date}
+                        </time>
+                        {lang === 'en' ? (
+                          <span> — {entry.summary}</span>
+                        ) : (
+                          <span>
+                            {' '}
+                            —{' '}
+                            {entry.date === article.updatedAt && article.correctionNote
+                              ? article.correctionNote
+                              : pickLang(
+                                  lang,
+                                  entry.summary,
+                                  'मूल प्रकाशन व प्राथमिक स्रोत सत्यापन।',
+                                  'मूळ प्रकाशन व प्राथमिक स्रोत पडताळणी.'
+                                )}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
                 <a
@@ -709,57 +1141,200 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                 </a>
               </div>
             </section>
+
+            {/* Previous & Next Article Linear Navigation */}
+            {(previousArticle || nextArticle) && (
+              <nav
+                aria-label={pickLang(lang, 'Article sequence navigation', 'अगला व पिछला लेख', 'मागील व पुढील लेख')}
+                className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+              >
+                {previousArticle ? (
+                  <a
+                    href={routeToUrl({ view: 'article', slug: previousArticle.slug }, lang)}
+                    onClick={(e) => {
+                      trackRelatedArticleClick({
+                        targetSlug: previousArticle.slug,
+                        targetCategory: previousArticle.category,
+                        sourceSlug: article.slug,
+                        sourceCategory: article.category,
+                        lang,
+                        location: 'article_related',
+                      });
+                      handleSpaNav(e, { view: 'article', slug: previousArticle.slug });
+                    }}
+                    className="group rounded-xl border border-slate-200 bg-white p-4 hover:border-blue-500 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{pickLang(lang, 'Previous Explainer', 'पिछला लेख', 'मागील लेख')}</span>
+                    </div>
+                    <div className="mt-1.5 text-sm font-semibold text-slate-900 group-hover:text-blue-600 line-clamp-2">
+                      {previousArticle.title}
+                    </div>
+                  </a>
+                ) : (
+                  <div />
+                )}
+
+                {nextArticle && (
+                  <a
+                    href={routeToUrl({ view: 'article', slug: nextArticle.slug }, lang)}
+                    onClick={(e) => {
+                      trackRelatedArticleClick({
+                        targetSlug: nextArticle.slug,
+                        targetCategory: nextArticle.category,
+                        sourceSlug: article.slug,
+                        sourceCategory: article.category,
+                        lang,
+                        location: 'article_related',
+                      });
+                      handleSpaNav(e, { view: 'article', slug: nextArticle.slug });
+                    }}
+                    className="group rounded-xl border border-slate-200 bg-white p-4 text-left sm:text-right hover:border-blue-500 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center sm:justify-end gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <span>{pickLang(lang, 'Next Explainer', 'अगला लेख', 'पुढील लेख')}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </div>
+                    <div className="mt-1.5 text-sm font-semibold text-slate-900 group-hover:text-blue-600 line-clamp-2">
+                      {nextArticle.title}
+                    </div>
+                  </a>
+                )}
+              </nav>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Genuinely Relevant Related Articles */}
-      {relatedArticles.length > 0 && (
+      {/* Personalized Related & Recommended Articles */}
+      {recommendedEntries.length > 0 && (
         <section className="mt-16 border-t border-slate-200 pt-10">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-display text-2xl font-semibold text-slate-900">
-              {t.article.relatedHeading}
-            </h2>
-            <a
-              href={routeToUrl({ view: 'home' }, lang)}
-              onClick={(e) => handleSpaNav(e, { view: 'home' })}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 cursor-pointer"
-            >
-              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{t.common.backToHome}</span>
-            </a>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-slate-900">
+                {t.article.relatedHeading}
+              </h2>
+              <p className="mt-1 text-xs text-slate-600">
+                {pickLang(
+                  lang,
+                  'Matched locally from shared editorial topics and your followed desks.',
+                  'साझा विषयों और आपकी चयनित रुचियों के आधार पर स्थानीय सुझाव।',
+                  'सामायिक विषय आणि तुमच्या फॉलो केलेल्या विभागांनुसार स्थानिक शिफारसी.'
+                )}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm font-medium">
+              <a
+                href={routeToUrl({ view: 'whats-new' }, lang)}
+                onClick={(e) => handleSpaNav(e, { view: 'whats-new' })}
+                className="text-slate-700 hover:text-blue-600 cursor-pointer"
+              >
+                {pickLang(lang, 'Reader Hub', 'पठन केंद्र', 'वाचन केंद्र')}
+              </a>
+              <a
+                href={routeToUrl({ view: 'home' }, lang)}
+                onClick={(e) => handleSpaNav(e, { view: 'home' })}
+                className="inline-flex items-center gap-1.5 text-blue-600 hover:text-blue-700 cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>{t.common.backToHome}</span>
+              </a>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-            {relatedArticles.map((rel) => {
+            {recommendedEntries.map(({ article: rel, reasonText, progressPct }) => {
               const relUrl = routeToUrl({ view: 'article', slug: rel.slug }, lang);
+              const relSaved = Boolean(
+                visitorState?.savedItems.some(
+                  (s) => s.id === rel.id || s.isInternalSlug === rel.slug
+                )
+              );
               return (
                 <article
                   key={rel.id}
-                  className="group rounded-xl border border-slate-200 bg-white p-5 hover:border-slate-300 transition-colors"
+                  className="group rounded-xl border border-slate-200 bg-white p-5 flex flex-col justify-between hover:border-slate-300 transition-colors"
                 >
-                  <div className="text-xs text-slate-500 mb-2">
-                    <span className="font-semibold text-blue-600">{rel.categoryName}</span>{' '}
-                    <span aria-hidden="true">·</span> {rel.publishedAt}
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 mb-2">
+                      <span>
+                        <span className="font-semibold text-blue-600">{rel.categoryName}</span>{' '}
+                        <span aria-hidden="true">·</span> {rel.readTimeMinutes} {t.common.minRead}
+                      </span>
+                      {progressPct >= 5 && progressPct < 95 && (
+                        <span className="font-mono-tabular text-[11px] font-semibold text-blue-700">
+                          {progressPct}%
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="font-display text-lg font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+                      <a
+                        href={relUrl}
+                        onClick={(e) => {
+                          trackRelatedArticleClick({
+                            targetSlug: rel.slug,
+                            targetCategory: rel.category,
+                            sourceSlug: article.slug,
+                            sourceCategory: article.category,
+                            lang,
+                            location: 'article_related',
+                          });
+                          handleSpaNav(e, { view: 'article', slug: rel.slug });
+                        }}
+                        className="text-left cursor-pointer"
+                      >
+                        {rel.title}
+                      </a>
+                    </h3>
+                    <p className="mt-2 text-xs text-slate-600">{reasonText}</p>
                   </div>
-                  <h3 className="font-display text-lg font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
+
+                  <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     <a
                       href={relUrl}
-                      onClick={(e) => handleSpaNav(e, { view: 'article', slug: rel.slug })}
-                      className="text-left cursor-pointer"
+                      onClick={(e) => {
+                        trackRelatedArticleClick({
+                          targetSlug: rel.slug,
+                          targetCategory: rel.category,
+                          sourceSlug: article.slug,
+                          sourceCategory: article.category,
+                          lang,
+                          location: 'article_related',
+                        });
+                        handleSpaNav(e, { view: 'article', slug: rel.slug });
+                      }}
+                      aria-label={`${t.common.readExplainer}: ${rel.title}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 cursor-pointer"
                     >
-                      {rel.title}
+                      <span>
+                        {progressPct >= 5 && progressPct < 95
+                          ? pickLang(lang, 'Continue Reading', 'पढ़ना जारी रखें', 'वाचन सुरू ठेवा')
+                          : t.common.readStory}
+                      </span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                  </h3>
-                  <a
-                    href={relUrl}
-                    onClick={(e) => handleSpaNav(e, { view: 'article', slug: rel.slug })}
-                    aria-label={`${t.common.readExplainer}: ${rel.title}`}
-                    className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-600 cursor-pointer"
-                  >
-                    <span>{t.common.readStory}</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
+                    {onToggleSave && (
+                      <button
+                        type="button"
+                        aria-pressed={relSaved}
+                        aria-label={`${relSaved ? t.whatsNew.savedBtn : t.whatsNew.saveBtn}: ${rel.title}`}
+                        onClick={() => onToggleSave(rel)}
+                        className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium cursor-pointer ${
+                          relSaved
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {relSaved ? (
+                          <BookmarkCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                        ) : (
+                          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                        )}
+                        <span>{relSaved ? t.whatsNew.savedBtn : t.whatsNew.saveBtn}</span>
+                      </button>
+                    )}
+                  </div>
                 </article>
               );
             })}

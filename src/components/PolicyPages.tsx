@@ -10,7 +10,7 @@ import {
 } from '../data/localizedContent';
 import { openConsentPreferences } from '../utils/consent';
 import { routeToUrl } from '../utils/routes';
-import { trackFormSubmit } from '../utils/thirdPartyScripts';
+import { trackContactSubmit, trackFormSubmit } from '../utils/thirdPartyScripts';
 import { useI18n } from '../i18n/index';
 
 interface PolicyPagesProps {
@@ -55,6 +55,7 @@ export const PolicyPages: React.FC<PolicyPagesProps> = ({ pageId, onNavigate }) 
       formLocation: 'contact_page',
       formCategory: subject,
     });
+    trackContactSubmit({ topic: subject, lang });
   };
 
   const composedEmailBody = `Name: ${name.trim()}\nReply Email: ${email.trim()}\nTopic: ${subject}\n\n${message.trim()}`;
