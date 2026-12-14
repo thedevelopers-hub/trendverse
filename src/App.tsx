@@ -67,6 +67,7 @@ import { trackSpaPageView } from './utils/thirdPartyScripts';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ConsentBanner } from './components/ConsentBanner';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
 import { LiveWorldClock } from './components/LiveWorldClock';
 
@@ -369,7 +370,19 @@ export default function App() {
       ]).then(() => {
         savePreferredLanguage(nextLang);
         document.documentElement.lang = LANGUAGE_META[nextLang].htmlLang;
-        const targetRoute: AppRoute = route.view === 'not-found' ? { view: 'home' } : route;
+
+        let targetRoute: AppRoute = route;
+        if (route.view === 'not-found') {
+          targetRoute = { view: 'home' };
+        } else if (
+          route.view === 'article' &&
+          !findArticleBySlug(route.slug, EVERGREEN_ARTICLE_SUMMARIES)
+        ) {
+          targetRoute = { view: 'home' };
+        } else if (route.view === 'category' && !getCategoryBySlug(route.slug)) {
+          targetRoute = { view: 'home' };
+        }
+
         const nextUrl = routeToUrl(targetRoute, nextLang);
         const currentUrl = `${window.location.pathname}${window.location.hash}`;
         if (currentUrl !== nextUrl) {
@@ -830,6 +843,11 @@ export default function App() {
       />
 
       <main id="main-content" className="flex-1">
+        <ErrorBoundary
+          key={`${lang}:${route.view}`}
+          lang={lang}
+          onResetToHome={() => navigate({ view: 'home' })}
+        >
         <Suspense
           fallback={
             <div className="mx-auto max-w-[1200px] px-4 sm:px-6 py-16 text-sm text-slate-500">
@@ -977,6 +995,20 @@ export default function App() {
           <ArticlePage
             article={activeArticle}
             allArticles={publicArticles}
+            isSaved={visitorState.savedItems.some(
+              (item) => item.id === activeArticle.id || item.isInternalSlug === activeArticle.slug
+            )}
+            onToggleSave={(art) =>
+              handleToggleSave({
+                id: art.id,
+                title: art.title,
+                category: art.categoryName,
+                publisher: art.authorName,
+                url: routeToUrl({ view: 'article', slug: art.slug }, lang),
+                publishedAt: art.publishedAt,
+                isInternalSlug: art.slug,
+              })
+            }
             onNavigate={navigate}
           />
         )}
@@ -1068,6 +1100,7 @@ export default function App() {
           />
         )}
         </Suspense>
+        </ErrorBoundary>
       </main>
 
       <Footer onNavigate={navigate} />

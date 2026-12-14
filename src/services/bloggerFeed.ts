@@ -28,15 +28,45 @@ export interface BloggerFetchResult {
   articles: Article[];
 }
 
+function toSafeHttpUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function isPrivateOrLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  if (
+    lower === 'localhost' ||
+    lower === '127.0.0.1' ||
+    lower === '::1' ||
+    lower === '[::1]' ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal')
+  ) {
+    return true;
+  }
+  return /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(lower);
+}
+
 function stripHtmlTags(html: string): string {
-  const div = document.createElement('div');
-  div.innerHTML = html;
-  return (div.textContent || div.innerText || '').replace(/\s+/g, ' ').trim();
+  if (typeof DOMParser !== 'undefined') {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    return (doc.body?.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 function extractFirstImageSrc(html: string): string | undefined {
   const match = html.match(/<img[^>]+src=["']([^"']+)["']/i);
-  return match?.[1];
+  return toSafeHttpUrl(match?.[1]);
 }
 
 function estimateReadingMinutes(text: string): number {
@@ -67,11 +97,11 @@ export function fetchBloggerPosts(
   let parsed: URL;
   try {
     parsed = new URL(cleanUrl);
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      throw new Error('Invalid protocol');
+    if (!['http:', 'https:'].includes(parsed.protocol) || isPrivateOrLoopbackHost(parsed.hostname)) {
+      throw new Error('Invalid or restricted host');
     }
   } catch {
-    return Promise.reject(new Error('Invalid URL format. Include a domain such as https://example.blogspot.com.'));
+    return Promise.reject(new Error('Invalid URL format. Include a public domain such as https://example.blogspot.com.'));
   }
 
   const maxResults = options.maxResults ?? 12;
@@ -132,8 +162,10 @@ export function fetchBloggerPosts(
         const summary = plain.slice(0, 185) + (plain.length > 185 ? '…' : '');
         const labels = (entry.category ?? []).map((c) => c.term || '').filter(Boolean);
         const catInfo = mapBloggerLabelsToCategory(labels);
-        const alternateLink = entry.link?.find((l) => l.rel === 'alternate')?.href;
-        const thumbUrl = entry.media$thumbnail?.url?.replace(/\/s72[^/]*\//, '/w1200/') || extractFirstImageSrc(rawHtml);
+        const alternateLink = toSafeHttpUrl(entry.link?.find((l) => l.rel === 'alternate')?.href);
+        const thumbUrl =
+          toSafeHttpUrl(entry.media$thumbnail?.url?.replace(/\/s72[^/]*\//, '/w1200/')) ||
+          extractFirstImageSrc(rawHtml);
         const publishedAt = (entry.published?.$t || new Date().toISOString()).slice(0, 10);
         const updatedAt = (entry.updated?.$t || publishedAt).slice(0, 10);
         const postIdMatch = entry.id?.$t?.match(/post-(\d+)/);

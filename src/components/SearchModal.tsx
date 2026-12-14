@@ -63,12 +63,16 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   });
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
+      previousFocusRef.current = document.activeElement as HTMLElement | null;
       window.setTimeout(() => inputRef.current?.focus(), 40);
     } else {
       setQuery('');
+      previousFocusRef.current?.focus?.();
+      previousFocusRef.current = null;
     }
   }, [isOpen]);
 
@@ -198,6 +202,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           <input
             ref={inputRef}
             type="search"
+            aria-label={t.searchModal.placeholder}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.searchModal.placeholder}
@@ -229,6 +234,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               <button
                 key={id}
                 type="button"
+                aria-pressed={scopeFilter === id}
                 onClick={() => setScopeFilter(id)}
                 className={`rounded-md px-2.5 py-1 font-medium cursor-pointer transition-colors ${
                   scopeFilter === id

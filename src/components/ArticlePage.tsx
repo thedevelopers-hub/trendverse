@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ExternalLink, FileCheck2, Link2, Share2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  Check,
+  ExternalLink,
+  FileCheck2,
+  Link2,
+  Share2,
+} from 'lucide-react';
 import { AppRoute, Article, CategorySlug } from '../types/editorial';
 import { EVERGREEN_ARTICLES, getArticleBySlug } from '../data/articles';
 import {
@@ -32,12 +42,16 @@ const DESK_AFFINITY: Record<CategorySlug, CategorySlug[]> = {
 interface ArticlePageProps {
   article: Article;
   allArticles: Article[];
+  isSaved?: boolean;
+  onToggleSave?: (article: Article) => void;
   onNavigate: (route: AppRoute) => void;
 }
 
 export const ArticlePage: React.FC<ArticlePageProps> = ({
   article: inputArticle,
   allArticles,
+  isSaved = false,
+  onToggleSave,
   onNavigate,
 }) => {
   const { lang, t } = useI18n();
@@ -61,7 +75,10 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
     });
   }, [article, lang]);
 
+  const [readProgress, setReadProgress] = useState(0);
+
   useEffect(() => {
+    setReadProgress(0);
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
     let settled = false;
     const fire = (trigger: 'scroll_60' | 'read_15s') => {
@@ -77,10 +94,15 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
     const timer = window.setTimeout(() => fire('read_15s'), 15000);
     const onScroll = () => {
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      if (docHeight > 0 && window.scrollY / docHeight >= 0.6) {
-        fire('scroll_60');
+      if (docHeight > 0) {
+        const ratio = Math.min(1, Math.max(0, window.scrollY / docHeight));
+        setReadProgress(Math.round(ratio * 100));
+        if (ratio >= 0.6) {
+          fire('scroll_60');
+        }
       }
     };
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.clearTimeout(timer);
@@ -143,8 +165,33 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
     onNavigate(route);
   };
 
-  const shareUrl = encodeURIComponent(window.location.href);
+  const rawShareUrl =
+    typeof window !== 'undefined'
+      ? window.location.href
+      : `https://globaletrends.vercel.app${routeToUrl({ view: 'article', slug: article.slug }, lang)}`;
+  const shareUrl = encodeURIComponent(rawShareUrl);
   const shareTitle = encodeURIComponent(article.title);
+  const canNativeShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const handleNativeShare = async () => {
+    if (!canNativeShare) return;
+    trackCtaClick({
+      ctaName: 'native_share_article',
+      ctaLocation: 'article_header',
+      destination: routeToUrl({ view: 'article', slug: article.slug }, lang),
+    });
+    try {
+      await navigator.share({
+        title: article.title,
+        text: article.summary,
+        url: rawShareUrl,
+      });
+    } catch {
+      // Ignore user cancellation (AbortError) or unsupported state silently
+    }
+  };
+
   const statusLabel =
     article.editorialStatus === 'needs-editorial-verification'
       ? t.common.verificationFlagBadge
@@ -154,6 +201,20 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
 
   return (
     <article className="mx-auto max-w-[1200px] px-4 sm:px-6 py-10 lg:py-14">
+      {/* Subtle Zero-CLS Reading Progress Indicator */}
+      <div
+        role="progressbar"
+        aria-label={pickLang(lang, 'Reading progress', 'पठन प्रगति', 'वाचन प्रगती')}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={readProgress}
+        className="fixed top-16 left-0 right-0 z-30 h-0.5 bg-slate-200/70 pointer-events-none"
+      >
+        <div
+          className="h-full bg-blue-600 transition-[width] duration-150 ease-out"
+          style={{ width: `${readProgress}%` }}
+        />
+      </div>
       {/* Breadcrumb Navigation */}
       <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-500">
         <a
@@ -235,6 +296,31 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onToggleSave && (
+              <button
+                type="button"
+                aria-pressed={isSaved}
+                onClick={() => onToggleSave(article)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  isSaved
+                    ? 'border-blue-600 bg-blue-50 text-blue-700'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {isSaved ? (
+                  <>
+                    <BookmarkCheck className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                    <span>{pickLang(lang, 'Saved', 'सहेजा गया', 'जतन केले')}</span>
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{pickLang(lang, 'Save', 'सहेजें', 'जतन करा')}</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleCopyLink}
@@ -252,6 +338,17 @@ export const ArticlePage: React.FC<ArticlePageProps> = ({
                 </>
               )}
             </button>
+
+            {canNativeShare && (
+              <button
+                type="button"
+                onClick={handleNativeShare}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{pickLang(lang, 'Share', 'साझा करें', 'शेअर करा')}</span>
+              </button>
+            )}
 
             <a
               href={`https://twitter.com/intent/tweet?url=${shareUrl}&text=${shareTitle}`}

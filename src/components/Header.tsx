@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Globe, Menu, Search, X } from 'lucide-react';
 import { AppRoute } from '../types/editorial';
 import { routeToUrl } from '../utils/routes';
@@ -13,7 +13,20 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpenSearch }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const { lang, t, onSwitchLanguage } = useI18n();
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        menuButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   const navItems: Array<{ label: string; route: AppRoute; isActive: boolean }> = [
     {
@@ -87,6 +100,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpen
             <a
               key={item.route.view}
               href={routeToUrl(item.route, lang)}
+              aria-current={item.isActive ? 'page' : undefined}
               onClick={(e) => handleLinkClick(e, item.route)}
               className={`text-sm font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors underline-offset-8 ${
                 item.isActive
@@ -134,9 +148,11 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpen
           </button>
 
           <button
+            ref={menuButtonRef}
             type="button"
             aria-label={mobileMenuOpen ? t.header.closeMenu : t.header.openMenu}
             aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-primary-nav"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             className="inline-flex lg:hidden items-center justify-center rounded-lg border border-white/20 p-2 text-slate-200 hover:bg-white/10 cursor-pointer"
           >
@@ -148,6 +164,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpen
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <nav
+          id="mobile-primary-nav"
           aria-label="Mobile navigation"
           className="border-t border-white/10 bg-[#0b1324] px-4 py-3 lg:hidden"
         >
@@ -156,6 +173,7 @@ export const Header: React.FC<HeaderProps> = ({ currentRoute, onNavigate, onOpen
               <a
                 key={item.route.view}
                 href={routeToUrl(item.route, lang)}
+                aria-current={item.isActive ? 'page' : undefined}
                 onClick={(e) => handleLinkClick(e, item.route)}
                 className={`block w-full rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors cursor-pointer ${
                   item.isActive
